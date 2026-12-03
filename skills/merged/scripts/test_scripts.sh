@@ -166,22 +166,11 @@ mv "$work/statev2.sqlite" "$work/home/.t3/userdata/statev2.sqlite"
 out=$(cd "$work/main" && GH_STUB=nogh bash "$here/classify.sh" "$work/main" 2>&1); rc=$?
 check "classify: non-GitHub origin without gh still classifies" 0 "$rc" "$out" 'gh=0'
 
-git clone -q "$work/origin.git" "$work/adobe" 2>/dev/null
-for url in git@github.com-adobe:Adobe-DesignTechnology/x.git https://github.com/OneAdobe/Design-Marketplace git@github.com:Adobe-Prototype/t.git; do
-  q "$work/adobe" remote set-url origin "$url"
-  q "$work/adobe" config "url.$work/origin.git.insteadOf" "$url"
-  reset
-  out=$(cd "$work/adobe" && GH_STUB=nogh bash "$here/classify.sh" "$work/adobe" 2>&1); rc=$?
-  check "classify: refuses $url without the route" 3 "$rc" "$out" 'with-adobe-route'
-  refute "classify: $url refused before printing verdicts" "$out" $'^(default|branch|worktree)\t'
-  out=$(cd "$work/adobe" && GH_STUB=classify bash "$here/classify.sh" "$work/adobe" 2>&1); rc=$?
-  check "classify: $url with gh reachable classifies" 0 "$rc" "$out" 'gh=1'
-  q "$work/adobe" config --unset "url.$work/origin.git.insteadOf"
-done
-q "$work/adobe" remote set-url origin git@github.com:HexSleeves/skills.git
-q "$work/adobe" config "url.$work/origin.git.insteadOf" git@github.com:HexSleeves/skills.git
-out=$(cd "$work/adobe" && GH_STUB=nogh bash "$here/classify.sh" "$work/adobe" 2>&1); rc=$?
-check "classify: non-Adobe GitHub without gh is not refused" 0 "$rc" "$out" 'gh=0'
+git clone -q "$work/origin.git" "$work/ghrepo" 2>/dev/null
+q "$work/ghrepo" remote set-url origin git@github.com:HexSleeves/skills.git
+q "$work/ghrepo" config "url.$work/origin.git.insteadOf" git@github.com:HexSleeves/skills.git
+out=$(cd "$work/ghrepo" && GH_STUB=nogh bash "$here/classify.sh" "$work/ghrepo" 2>&1); rc=$?
+check "classify: GitHub origin without gh still classifies" 0 "$rc" "$out" 'gh=0'
 
 # ---------- delete_head.sh ----------
 dh() { reset; out=$(GH_STUB=delete "$@" bash "$here/delete_head.sh" 7 --repo o/r 2>&1); rc=$?; }

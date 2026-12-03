@@ -10,9 +10,6 @@
 # worktreePath in T3's state database. When that database cannot be read, every
 # worktree under ~/.t3/worktrees stays.
 #
-# Exit 3, before any fetch, when origin is an Adobe GitHub repo and gh cannot
-# reach it: rerun inside ~/Projects/adobe/scripts/with-adobe-route.
-#
 # Prints tab-separated rows:
 #   default   <branch>  <short sha of origin/branch>  gh=<0|1> local=<ahead N, behind M|missing>
 #   worktree  <path>    delete|keep         <reason>  <branch or (detached)>
@@ -27,7 +24,6 @@
 set -euo pipefail
 
 canon() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s\n' "$1"; }
-args="$*"
 keep_wts=
 while [ "$#" -gt 0 ]; do
   case $1 in
@@ -49,13 +45,6 @@ sep=$'\x1f'
 
 gh_ok=0
 (cd "$dir" && gh repo view --json name >/dev/null 2>&1) && gh_ok=1
-origin_url=$(g config --get remote.origin.url || true)
-if [ "$gh_ok" = 0 ] &&
-   printf '%s\n' "$origin_url" | grep -Eiq '^(ssh://)?git@github\.com-adobe[:/]|github\.com[:/][^/]*adobe[^/]*/'; then
-  echo "classify.sh: $origin_url is Adobe GitHub and gh cannot reach it, so every verdict would be a blind keep." >&2
-  echo "classify.sh: rerun as: ~/Projects/adobe/scripts/with-adobe-route --wait -- bash $0 $args" >&2
-  exit 3
-fi
 
 g fetch --prune --quiet origin
 def=$(g symbolic-ref --quiet --short refs/remotes/origin/HEAD || true)

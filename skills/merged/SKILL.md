@@ -8,8 +8,6 @@ The PR has merged. Leave the repo on an up-to-date default branch, with every fi
 
 Other agents may share this repo, so "clean up everything" means everything that is provably finished. A branch or worktree that might still hold someone's work stays, and the report says why. A worktree a thread is bound to is still in use: removing it kills that thread.
 
-On Adobe repos (`github.com-adobe` remotes, or orgs such as Adobe-DesignTechnology, Adobe-Prototype, OneAdobe), every `git` command that reaches the remote (`fetch`, `pull`, `push`), every `gh` call, and every script below that calls either runs inside `~/Projects/adobe/scripts/with-adobe-route --wait -- ...`. Batch a section's commands into one `sh -c '...'` so they share one tunnel, as step 3 shows.
-
 ## Watching for the merge
 
 After opening a PR, start the watcher with `run_in_background`, from the PR's checkout:
@@ -42,7 +40,7 @@ In a T3 thread, call `t3_worktree_status` first and note this thread's `worktree
 bash <this skill's dir>/scripts/classify.sh [--keep-worktree <this thread's worktreePath>] <main checkout>
 ```
 
-Running it from the session's directory is what lets it keep the worktree this session runs in. It also keeps every worktree an unarchived T3 thread is bound to, read from T3's state; `--keep-worktree` adds bindings from any other harness. If it exits 3, origin is Adobe GitHub and `gh` could not reach it: rerun it inside `with-adobe-route --wait` as its message says. Its verdicts are trustworthy only when the `default` row shows `gh=1` on a GitHub repo.
+Running it from the session's directory is what lets it keep the worktree this session runs in. It also keeps every worktree an unarchived T3 thread is bound to, read from T3's state; `--keep-worktree` adds bindings from any other harness. Its verdicts are trustworthy only when the `default` row shows `gh=1` on a GitHub repo.
 
 It fetches with `--prune` and prints one row per branch, worktree and relevant stash, each with a verdict and a reason. Read every row before acting on any of them.
 
@@ -50,17 +48,7 @@ Use the script's verdicts as the whole delete list, and add nothing to it on jud
 
 ## 3. Clean up from the main checkout, in this order
 
-Run every command from here on in the main checkout. On an Adobe repo, wrap steps 2 to 5 in one route call, so no step that reaches the remote runs bare and the whole sequence shares one tunnel:
-
-```bash
-~/Projects/adobe/scripts/with-adobe-route --wait -- sh -c '
-  git switch <default> &&
-  git pull --ff-only &&
-  git branch -D <names> &&
-  bash <skill dir>/scripts/delete_head.sh <pr> --repo <owner/repo>'
-```
-
-Leave out `git switch` when no row says `switch`, and use the `git fetch . origin/<default>:<default>` form below in place of the pull when it applies. Any step that writes to whatever the main checkout has checked out (the pull, the install) first checks `git branch --show-current` against the branch it means to update. When they differ, the checkout holds a branch the script kept, so use a form that names the target instead (`git fetch . origin/<default>:<default>` fast-forwards the default without touching the checkout and refuses anything else), or skip the step, and say in the report which step changed and why.
+Run every command from here on in the main checkout. Any step that writes to whatever the main checkout has checked out (the pull, the install) first checks `git branch --show-current` against the branch it means to update. When they differ, the checkout holds a branch the script kept, so use a form that names the target instead (`git fetch . origin/<default>:<default>` fast-forwards the default without touching the checkout and refuses anything else), or skip the step, and say in the report which step changed and why.
 
 1. **Worktrees marked `delete`:** run `git worktree remove <path>` without `--force`. If git refuses, something changed after the scan: keep that worktree and its branch, and report it. A row saying "directory is gone" needs `git worktree prune` once instead. Rows saying "bound to a thread" stay, including this session's own worktree.
 2. **A branch marked `switch`:** in the main checkout, run `git switch <default>`. If no local default branch exists, this creates it from `origin`.
