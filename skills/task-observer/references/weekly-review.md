@@ -1639,6 +1639,13 @@ tickets or sessions either come from a value the run computes as it sends,
 or come out. A sentence that was true when written is not a safe default —
 it is the one part of the message nothing re-checks.
 
+**A target under version control with a review gate and tests is not
+staged here.** Edit it in its repository, run that repository's review and
+test entry point, and commit or open the pull request by its rules; the
+commit or pull request is the staged copy and the observation's
+`resolution:` names it. The rest of this section covers every other
+target.
+
 Save each updated skill to
 `[workspace folder]/skill-updates/[date]/[skill-name]/` — the FULL skill
 directory (SKILL.md plus references/, scripts/, assets/ where present),

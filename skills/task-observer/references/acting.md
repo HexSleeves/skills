@@ -92,9 +92,13 @@ When acting: small, clearly-additive, low-risk changes (a new rule, a
 clarification, a factual fix) may be applied without waiting for the next
 review — "directly" means *now*, not *in place*: the edit is still made on
 a staged copy based on a fresh read of the live file and handed to the user
-to install, in every environment and every context. Staging-only has no
-interactive exception; an exception the user has to remember is a gate
-that eventually gets left open. Substantial changes (restructuring, new
+to install. Staging-only has no interactive exception; an exception the
+user has to remember is a gate that eventually gets left open. One target
+is delivered differently: a file under version control whose repository has
+a review gate and tests. There the commit or pull request is the staged
+copy, the repository's own test entry point and push are the install, and
+`resolution:` names the commit or pull request. A second copy under
+`skill-updates/` only drifts from it. Substantial changes (restructuring, new
 capabilities, changed methodology) and all new-skill creation: load
 `references/skill-authoring.md` first and follow its editing and staging
 rules. A principle that applies to skills generally goes to the
