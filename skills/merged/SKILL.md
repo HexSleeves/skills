@@ -66,6 +66,7 @@ Never drop a stash. The script lists stashes made on finished branches, and the 
 
 - **Dependencies:** if `git diff --name-only <old tip>..<default>` touches a lockfile (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`, `bun.lockb`, `Cargo.lock`, `go.sum`, `uv.lock`, `poetry.lock`, `Gemfile.lock`, `flake.lock`), run the repo's install command. Take the command from its AGENTS.md, README or task runner, or failing that from the lockfile's tool. If the main checkout is not on `<default>`, skip the install, because it would run against the branch that is checked out, and say in the report that it was skipped and why.
 - **This session's leftovers for the PR:** delete the babysit ledger `$(git rev-parse --git-dir)/babysit-<pr>.json` if it exists, mark the PR merged in the repo's `STATUS.md` or the session's todo list, and close the matching work-state item.
+- **Deploy path:** when the merged change has to reach a running service before the task is done, find how it gets there before you report: the workflows that run on the default branch, a `workflow_call` caller in another repository, a pinned ref. Name the next concrete step, such as a pin-bump PR. Ask the user only when the repo and its callers show no deploy path.
 - **Next work:** if `STATUS.md`, a handoff doc or the tracker names what comes next, name it. If nothing does, ask the user.
 
 ## 5. Report
