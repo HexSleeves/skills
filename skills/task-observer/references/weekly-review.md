@@ -909,7 +909,9 @@ the library has grown or a new family member was authored since the last
 audit — a new member always warrants one (see `skill-authoring.md`, New
 skills).
 
-**Step 5 — apply.** Begin with the copy, not the edit: for each skill
+**Step 5 — apply.** A target under version control with a review gate and
+tests, with the user present, skips the copy: see Delivering updated
+skills. Otherwise begin with the copy, not the edit: for each skill
 with approved/non-escalated items,
 
 **Verify an observation's factual claims against the live system before
@@ -1468,6 +1470,8 @@ check positioned after the writes it is checking for.
 Then, in each applied observation's frontmatter set
 `status: actioned`, `resolved: YYYY-MM-DD` (today), and
 `resolution: "Staged for [skill-name] at skill-updates/<anchor>/[skill-name] (weekly review)"`
+(for the version-control route, `"Committed <sha> to <repo>"` or
+`"PR <n> on <repo>"`)
 — editing only those fields, in that one file. An entry Step 5 classed
 `partially-applied` is marked the same way, with the remainder named in
 `resolution:` and its carrier observation already written (Step 5): a
@@ -1640,7 +1644,8 @@ or come out. A sentence that was true when written is not a safe default —
 it is the one part of the message nothing re-checks.
 
 **A target under version control with a review gate and tests is not
-staged here.** Edit it in its repository, run that repository's review and
+staged here.** Only with the user present; a scheduled run with the user
+absent stages every target. Edit it in its repository, run that repository's review and
 test entry point, and commit or open the pull request by its rules; the
 commit or pull request is the staged copy and the observation's
 `resolution:` names it. The rest of this section covers every other
