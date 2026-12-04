@@ -90,10 +90,11 @@ For a stack, three more checks:
 
 - Before step 1, run `git worktree list` and `git status -sb` in each layer's
   worktree. A layer with commits ahead of its remote, or whose remote head
-  moved in the last few hours, is live. Leave it out of the rebase and say who
+  moved in the last 4 hours, is live. Leave it out of the rebase and say who
   has to rebase it.
 - Rebase from temporary branches. `git rebase --update-refs` also moves every
-  local branch in the range, checked out or not.
+  local branch in the range that no worktree has checked out, and leaves the
+  checked-out ones behind.
 - Before step 6, fetch every head again and compare it with the SHA the rebase
   started from. The lease is the backstop for this check.
 
