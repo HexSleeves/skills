@@ -65,8 +65,12 @@ Never drop a stash. The script lists stashes made on finished branches, and the 
 ## 4. Get ready for the next piece of work
 
 - **Dependencies:** if `git diff --name-only <old tip>..<default>` touches a lockfile (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`, `bun.lockb`, `Cargo.lock`, `go.sum`, `uv.lock`, `poetry.lock`, `Gemfile.lock`, `flake.lock`), run the repo's install command. Take the command from its AGENTS.md, README or task runner, or failing that from the lockfile's tool. If the main checkout is not on `<default>`, skip the install, because it would run against the branch that is checked out, and say in the report that it was skipped and why.
-- **This session's leftovers for the PR:** delete the babysit ledger `$(git rev-parse --git-dir)/babysit-<pr>.json` if it exists, mark the PR merged in the repo's `STATUS.md` or the session's todo list, and close the matching work-state item.
+- **This session's leftovers for the PR:** delete the babysit ledger `$(git rev-parse --git-dir)/babysit-<pr>.json` if it exists, and mark the PR merged in the repo's `STATUS.md` or the session's todo list.
 - **Deploy path:** when the merged change has to reach a running service before the task is done, find how it gets there before you report: the workflows that run on the default branch, a `workflow_call` caller in another repository, a pinned ref. Put the next concrete step, such as a pin-bump PR, on the report's `Next:` line. Ask the user only when the repo and its callers show no deploy path.
+- **Ticket:** move each ticket this PR completes along its board; the merge is the go.
+  - **Find it:** look for a ticket key or link in `gh pr view <pr> --json title,body,headRefName,commits,closingIssuesReferences` and in the conversation. Then search the repo's tracker (its AGENTS.md or tracker doc names it) for the PR and for each key found. A local tracker may mirror the team's ticket, so check and move each one. If `gh` fails, work from the conversation and the tracker. A ticket the PR only mentions ("related to", "follow-up") stays put.
+  - **Check it is finished:** read the ticket, its current status and its other PRs. If another PR or part of its scope is still open, leave its status and report what remains.
+  - **Move it:** pick from the statuses the tracker offers, and only forward. When QA is still ahead, or the Deploy path step found a deploy to come, use the board's column for that; if it has none, leave the ticket and report what is still ahead. Otherwise use its done status. Read the status back to confirm. If two statuses fit, or the tracker is out of reach, leave the ticket and ask on its report line.
 - **Next work:** if `STATUS.md`, a handoff doc or the tracker names what comes next, name it. If nothing does, ask the user.
 
 ## 5. Report
@@ -76,6 +80,7 @@ Merged: #<n> <title>. <default> is at <short sha> (<k> new commits).
 Removed: <worktree paths>; <branch names>; remote <headRefName>
 Kept:
 - <name>: <reason from the script, or what git refused>
+Ticket: <key> <old status> -> <new status>; or why it stayed, with any question; or none found
 Stashes: <refs, or none>
 Next: <named next item, or the question>
 ```
