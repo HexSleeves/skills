@@ -22,16 +22,18 @@ different provider, at the listed reasoning effort:
 | --- | --- |
 | Claude Opus 5.5 | high |
 | Claude Fable 5.2 | medium |
-| GPT Sol 6.2 | high |
+| GPT Astra 6.3 (fallback GPT Sol 6.2) | high |
 | Gemini 4 Neon | xhigh |
 | Muse Wonder Full | xhigh |
 
-Opus and Fable are both Anthropic, so seat at most one of them.
+If GPT Astra 6.3 is unavailable, seat GPT Sol 6.2 instead, at the same
+effort. Opus and Fable are both Anthropic, so seat at most one of them.
 
 In T3 Code, use `orchestrator_capabilities` to resolve the models, then
 `delegate_task` to start one delegate per model in parallel. Elsewhere, use
 the harness's subagent tools. If you cannot reach three providers, or a named
-member is unavailable, report it instead of substituting.
+member is unavailable, report it instead of substituting, except for the GPT
+seat's Astra-to-Sol fallback.
 
 Give each delegate the request and relevant context. For review or feedback,
 keep their work read-only. Collect their responses and summarize the useful
@@ -58,7 +60,7 @@ Rounds: 2
 | Delegate | Round 1 | Round 2 |
 | --- | --- | --- |
 | Claude Opus | 7/10 | 9/10 |
-| GPT Sol | 8/10 | 10/10 |
+| GPT Astra | 8/10 | 10/10 |
 | Gemini Pro | 7/10 | 9/10 |
 ```
 
