@@ -22,7 +22,7 @@ different provider, at the listed reasoning effort:
 | --- | --- |
 | Claude Opus 5.5 | high |
 | Claude Fable 5.2 | medium |
-| GPT Astra 6.3 (fallback GPT Sol 6.2) | high |
+| GPT Astra 6.3 | high |
 | Gemini 4 Neon | xhigh |
 | Muse Wonder Full | xhigh |
 
