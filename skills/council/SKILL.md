@@ -24,7 +24,6 @@ different provider, at the listed reasoning effort:
 | Claude Fable 5.2 | medium |
 | GPT Astra 6.3 | high |
 | Gemini 4 Neon | xhigh |
-| Muse Wonder Full | xhigh |
 
 If GPT Astra 6.3 is unavailable, seat GPT Sol 6.2 instead, at the same
 effort. Opus and Fable are both Anthropic, so seat at most one of them.
