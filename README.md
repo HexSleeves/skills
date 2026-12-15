@@ -47,7 +47,7 @@ npx skills add HexSleeves/skills -g
 - **full-stop**: `full-send` that stops with the PR ready for the user to merge. From t3dotgg/tstack (MIT).
 - **implement-spec**: Implements a `to-spec` spec and its `to-tickets` task graph on one integration branch with parallel implementer subagents, bounded by the host and checked against the repo's CI target. Fork of mattpocock/skills (MIT).
 - **leaving-pr-comments**: Opens every GitHub comment an agent posts on the user's behalf with a 🤖 attribution note, plus style and secret checks. From t3dotgg/tstack (MIT).
-- **merged**: After a PR merges (by hand or when its merge watcher exits), removes the branches and worktrees that are provably finished, pulls the default branch, and readies the repo for the next piece of work.
+- **merged**: After a PR merges (by hand or when its merge watcher exits), removes the branches and worktrees that are provably finished, stops the dev servers and containers still running out of them, pulls the default branch, and readies the repo for the next piece of work.
 - **modernize**: Rebases an aging PR and decides whether it should still exist (MODERNIZE, REWORK or CLOSE). From t3dotgg/tstack (MIT).
 - **no-comments**: Review scoped code comments, fix accepted findings, and offer enforceable encodings for claimed constraints.
 - **sol-loop**: Reviews a change with GPT Sol (T3 `delegate_task`, or the Codex CLI) in a loop until both agents agree. From t3dotgg/tstack (MIT).

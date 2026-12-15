@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests for classify.sh, delete_head.sh and wait_merged.sh. Stubs gh and sleep
-# on PATH and builds throwaway git repos; makes no network calls.
+# Tests for classify.sh, delete_head.sh, find_running.sh and wait_merged.sh. Stubs
+# gh, sleep, ss, docker and podman on PATH and builds throwaway git repos; makes
+# no network calls.
 # Usage: scripts/test_scripts.sh
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -15,6 +16,21 @@ git config --global init.defaultBranch main
 git config --global advice.detachedHead false
 
 printf '#!/usr/bin/env bash\nexit 0\n' >"$bin/sleep"
+
+cat >"$bin/ss" <<'EOS'
+#!/usr/bin/env bash
+[ -n "${FR_PID:-}" ] && printf 'LISTEN 0 128 127.0.0.1:%s 0.0.0.0:* users:(("node",pid=%s,fd=21))\n' "${FR_PORT:-5173}" "$FR_PID"
+exit 0
+EOS
+cat >"$bin/docker" <<'EOS'
+#!/usr/bin/env bash
+case $1 in
+  ps) echo fr1 ;;
+  inspect) printf '/fr-app|nginx:alpine|running|%s,|%s|%s\n' "${FR_MOUNT:-}" "${FR_PROJECT:-}" "${FR_WORKDIR:-}" ;;
+  *) exit 1 ;;
+esac
+EOS
+printf '#!/usr/bin/env bash\nexit 1\n' >"$bin/podman"
 
 cat >"$bin/gh" <<'EOS'
 #!/usr/bin/env bash
@@ -54,7 +70,7 @@ wait)
 *) echo "stub gh: no scenario" >&2; exit 1 ;;
 esac
 EOS
-chmod +x "$bin/gh" "$bin/sleep"
+chmod +x "$bin/gh" "$bin/sleep" "$bin/ss" "$bin/docker" "$bin/podman"
 export PATH="$bin:$PATH"
 
 fail=0
@@ -217,5 +233,31 @@ reset; out=$(GH_STUB=wait WM_SEQ=open bash "$here/wait_merged.sh" 7 --interval 1
 check "wait_merged: timeout" 4 "$rc" "$out" 'still open'
 check "wait_merged: no --repo uses the checkout" 0 0 "$(head -1 "$GH_LOG")" '^pr view 7 --json'
 
+# ---------- find_running.sh ----------
+fr=$work/fr; mkdir -p "$fr/wt" "$fr/other"
+wt=$(cd "$fr/wt" && pwd -P)
+( cd "$wt" && exec /bin/sleep 60 ) &
+srv=$!
+out=$(FR_PID=$srv FR_PORT=5173 FR_WORKDIR=$wt FR_PROJECT=frproj bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+check "find_running: listening process in the checkout" 0 "$rc" "$out" \
+  $'^process\t'"$srv"$'\t5173\t'"$wt"$'\t/bin/sleep 60$'
+check "find_running: container by compose working dir" 0 "$rc" "$out" \
+  $'^container\tdocker\tfr-app\tfrproj\t'"$wt"$'\tnginx:alpine \(running\)$'
+out=$(FR_PID=$srv bash "$here/find_running.sh" "$fr/other" 2>&1); rc=$?
+refute "find_running: process outside the scan is no row" "$out" '^process'
+out=$(FR_WORKDIR=$fr/other bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+refute "find_running: container outside the scan is no row" "$out" '^container'
+out=$(FR_MOUNT=$wt bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+check "find_running: container by mount, no compose project" 0 "$rc" "$out" \
+  $'^container\tdocker\tfr-app\t-\t'"$wt"$'\tnginx:alpine \(running\)$'
+out=$(bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+check "find_running: an unlisted listener is no row" 0 "$rc" "$out"
+refute "find_running: nothing without a stub row" "$out" '^process'
+out=$(bash "$here/find_running.sh" --all "$wt" 2>&1); rc=$?
+check "find_running: --all lists the non-listening process" 0 "$rc" "$out" \
+  $'^process\t'"$srv"$'\t-\t'"$wt"$'\t/bin/sleep 60$'
+out=$(bash "$here/find_running.sh" --nope 2>&1); rc=$?
+check "find_running: bad option" 1 "$rc" "$out" 'unknown option'
+kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null
 [ "$fail" = 0 ] && echo "all passed"
 exit "$fail"

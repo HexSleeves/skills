@@ -50,11 +50,24 @@ Use the script's verdicts as the whole delete list, and add nothing to it on jud
 
 Run every command from here on in the main checkout. Any step that writes to whatever the main checkout has checked out (the pull, the install) first checks `git branch --show-current` against the branch it means to update. When they differ, the checkout holds a branch the script kept, so use a form that names the target instead (`git fetch . origin/<default>:<default>` fast-forwards the default without touching the checkout and refuses anything else), or skip the step, and say in the report which step changed and why.
 
-1. **Worktrees marked `delete`:** run `git worktree remove <path>` without `--force`. If git refuses, something changed after the scan: keep that worktree and its branch, and report it. A row saying "directory is gone" needs `git worktree prune` once instead. Rows saying "bound to a thread" stay, including this session's own worktree.
-2. **A branch marked `switch`:** in the main checkout, run `git switch <default>`. If no local default branch exists, this creates it from `origin`.
-3. **Pull:** in the main checkout, run `git pull --ff-only`, after noting the old tip with `git rev-parse <default>`. First check `git branch --show-current`: if the main checkout is on a branch other than `<default>` (a kept branch, with no `switch` row), a pull would merge into that branch. Run `git fetch . origin/<default>:<default>` instead; it moves only `<default>` and refuses anything but a fast-forward. If the fast-forward fails, or the script's `default` row says `local=` with commits ahead, the local default branch has commits of its own. Leave them where they are, skip the pull and section 4's dependency check (both need the new tip), and carry on with step 4. The report shows `git log --oneline origin/<default>..<default>` and asks whether to rebase those commits or move them to a branch; never reset or move the branch without that answer.
-4. **Branches marked `delete` or `switch`:** run `git branch -D <name>`, copying each name exactly as the script printed it. `-D` is needed because `-d` refuses squash-merged branches; the script has already proved them finished against `origin`, so a failed pull does not change that.
-5. **The merged PR's remote branch:** run `bash <this skill's dir>/scripts/delete_head.sh <pr> --repo <owner/repo>`. This skill running is the approval for this one deletion; leave every other remote branch alone. The script reads the PR's merged head and the branch's tip in one run and prints one row:
+1. **Servers and containers:** a worktree that goes away strands whatever still runs out of it, and a finished task's database holds a port the next one needs. List them first, naming the main checkout and each worktree marked `delete`:
+
+   ```bash
+   bash <this skill's dir>/scripts/find_running.sh <main checkout> <worktree paths marked delete>
+   ```
+
+   It reads only and prints a `process` row for every TCP listener whose working directory is inside those checkouts, and a `container` row for every running container mounted in one or started by a compose project rooted in one. `--all` adds the processes that hold a checkout without listening. A row is information, not an instruction: stop only what its path ties to this work.
+
+   - A process whose path is a worktree marked `delete`: `kill <pid>`, and `kill -9` only if it is still there after a few seconds.
+   - A container in one of those worktrees: `docker compose -p <project> down` from that path when the row shows a project, else `docker rm -f <name>` (and `podman` likewise).
+   - A server, database or container in the main checkout that this task started.
+
+   Everything else runs on and is reported: a dev server already up in the main checkout before the task, another agent's work, a daemon that merely has a checkout as its working directory, and any row whose owner is not visible, which `ss` without permission leaves blank. Stopping a shared service is the user's call, so ask rather than guess.
+2. **Worktrees marked `delete`:** run `git worktree remove <path>` without `--force`. If git refuses, something changed after the scan: keep that worktree and its branch, and report it. A row saying "directory is gone" needs `git worktree prune` once instead. Rows saying "bound to a thread" stay, including this session's own worktree.
+3. **A branch marked `switch`:** in the main checkout, run `git switch <default>`. If no local default branch exists, this creates it from `origin`.
+4. **Pull:** in the main checkout, run `git pull --ff-only`, after noting the old tip with `git rev-parse <default>`. First check `git branch --show-current`: if the main checkout is on a branch other than `<default>` (a kept branch, with no `switch` row), a pull would merge into that branch. Run `git fetch . origin/<default>:<default>` instead; it moves only `<default>` and refuses anything but a fast-forward. If the fast-forward fails, or the script's `default` row says `local=` with commits ahead, the local default branch has commits of its own. Leave them where they are, skip the pull and section 4's dependency check (both need the new tip), and carry on with step 5. The report shows `git log --oneline origin/<default>..<default>` and asks whether to rebase those commits or move them to a branch; never reset or move the branch without that answer.
+5. **Branches marked `delete` or `switch`:** run `git branch -D <name>`, copying each name exactly as the script printed it. `-D` is needed because `-d` refuses squash-merged branches; the script has already proved them finished against `origin`, so a failed pull does not change that.
+6. **The merged PR's remote branch:** run `bash <this skill's dir>/scripts/delete_head.sh <pr> --repo <owner/repo>`. This skill running is the approval for this one deletion; leave every other remote branch alone. The script reads the PR's merged head and the branch's tip in one run and prints one row:
    - `deleted`: done.
    - `gone`: GitHub's auto-delete or someone else already removed it, which also counts as done. When the row carries a `restore:` command, the head was a long-lived branch (a release PR from `dev`, say) that a deploy may build from: report it and ask the user before running that command.
    - `kept`: long-lived, or in a fork. Report it.
@@ -78,11 +91,14 @@ Never drop a stash. The script lists stashes made on finished branches, and the 
 ```
 Merged: #<n> <title>. <default> is at <short sha> (<k> new commits).
 Removed: <worktree paths>; <branch names>; remote <headRefName>
+Stopped: <pid> on :<port> in <path>; <container> (<project>) in <path>; or none
 Kept:
 - <name>: <reason from the script, or what git refused>
 Tickets, one line each: <tracker> <key> <old status> -> <new status>; or why it stayed, with any question; or none found
 Stashes: <refs, or none>
 Next: <named next item, or the question>
 ```
+
+A server or container left running because it predates the task or belongs to someone else gets its own line under `Kept`, with its port and path, so the user knows what still holds a port.
 
 A kept branch that the script says was built on a finished one needs the `git rebase --onto` command it printed. Give the user that command, and run it only if they ask, because another session may have that branch checked out. A worktree kept because T3 threads are bound to it goes once the user archives every thread the row names; say so in its `Kept` line. Archiving a parent thread leaves its subagent threads (reviews, no-ai-slop and comment passes) bound to the same worktree, so the row gives the count of unarchived threads bound to it, up to three titles, and their parent ids; find them with `t3_thread_list includeSubagents:true`, filtered to `parentThreadId == <parent>`.
