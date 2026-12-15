@@ -8,12 +8,14 @@
 # With no dir, every worktree of the repo in the current directory is scanned.
 #
 # Prints tab-separated rows:
-#   process    <pid>     <ports|->  <cwd>        <command>
-#   container  <engine>  <name>     <project|->  <path>  <image> (status)
+#   process    <pid>  <ports|->  <cwd>  <command>
+#   container  <engine>  <id>  <name>  <project|->  <compose|mount>  <path>  <image>  <status>
 # A process is listed when its working directory is inside a scanned path and it
 # listens on a TCP port (or, with --all, runs at all). A container is listed when
-# a host path it mounts, or its compose project's working directory, is inside one.
-# The caller's own process tree is never listed.
+# its compose project's working directory, or a host path it mounts, is inside
+# one; <compose> marks a working-directory match, <mount> a bind or volume mount.
+# A listener whose owning pid cannot be read, as another user's is not, has no
+# pid to place and gets no row. This process and its ancestors are never listed.
 set -euo pipefail
 
 canon() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s\n' "$1"; }
@@ -46,12 +48,20 @@ inside() {
   return 1
 }
 
-# This process and its ancestors, so the shell running this is never a row.
+ppid_of() {
+  local line
+  line=$(<"/proc/$1/stat") || return 1
+  line=${line##*) }
+  line=${line%% *}
+  case $line in '' | *[!0-9]*) return 1 ;; esac
+  printf '%s\n' "$line"
+}
+
 declare -A mine=()
 p=$$
 while [ -n "$p" ] && [ "$p" != 0 ] && [ -z "${mine[$p]:-}" ]; do
   mine[$p]=1
-  p=$(awk '{print $4}' "/proc/$p/stat" 2>/dev/null) || break
+  p=$(ppid_of "$p") || break
 done
 
 declare -A ports=()
@@ -61,8 +71,11 @@ if command -v ss >/dev/null 2>&1; then
     ports[$pid]="${ports[$pid]:-}${ports[$pid]:+,}$port"
   done < <(ss -ltnpH 2>/dev/null | awk '{
       port = $4; sub(/.*:/, "", port)
-      if (!match($0, /pid=[0-9]+/)) next
-      print substr($0, RSTART + 4, RLENGTH - 4) "\t" port
+      rest = $0
+      while (match(rest, /pid=[0-9]+/)) {
+        print substr(rest, RSTART + 4, RLENGTH - 4) "\t" port
+        rest = substr(rest, RSTART + RLENGTH)
+      }
     }')
 fi
 
@@ -72,7 +85,7 @@ emit_process() {
   [ -r "/proc/$pid/cwd" ] || return 0
   cwd=$(readlink -f "/proc/$pid/cwd" 2>/dev/null) || return 0
   [ -n "$cwd" ] && inside "$cwd" || return 0
-  cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | cut -c1-120) || return 0
+  cmd=$(tr '\0\t' '  ' <"/proc/$pid/cmdline" 2>/dev/null | cut -c1-120) || return 0
   printf 'process\t%s\t%s\t%s\t%s\n' "$pid" "${ports[$pid]:--}" "$cwd" "${cmd% }"
 }
 
@@ -85,24 +98,35 @@ if [ "$all" = 1 ]; then
   done
 fi
 
-# shellcheck disable=SC2016 # a Go template, not shell expansion
-inspect_fmt='{{.Name}}|{{.Config.Image}}|{{.State.Status}}|{{range $m := .Mounts}}{{$m.Source}},{{end}}|{{if .Config.Labels}}{{index .Config.Labels "com.docker.compose.project"}}{{end}}|{{if .Config.Labels}}{{index .Config.Labels "com.docker.compose.project.working_dir"}}{{end}}'
+# shellcheck disable=SC2016 # Go templates, not shell expansion
+fields_fmt='{{.Name}}|{{.Config.Image}}|{{.State.Status}}|{{if .Config.Labels}}{{index .Config.Labels "com.docker.compose.project"}}{{end}}|{{if .Config.Labels}}{{index .Config.Labels "com.docker.compose.project.working_dir"}}{{end}}'
+# shellcheck disable=SC2016
+mounts_fmt='{{range .Mounts}}{{println .Source}}{{end}}'
+
 for engine in docker podman; do
   command -v "$engine" >/dev/null 2>&1 || continue
   "$engine" ps -q >/dev/null 2>&1 || continue
   for id in $("$engine" ps -q 2>/dev/null); do
-    row=$("$engine" inspect --format "$inspect_fmt" "$id" 2>/dev/null) || continue
-    IFS='|' read -r name image status mounts project workdir <<<"$row"
+    row=$("$engine" inspect --format "$fields_fmt" "$id" 2>/dev/null) || continue
+    IFS='|' read -r name image status project workdir <<<"$row"
     name=${name#/}
     hit=
-    if [ -n "$workdir" ] && [ -d "$workdir" ] && inside "$(canon "$workdir")"; then hit=$(canon "$workdir"); fi
-    if [ -z "$hit" ] && [ -n "$mounts" ]; then
-      IFS=',' read -r -a srcs <<<"$mounts"
-      for src in "${srcs[@]}"; do
-        [ -n "$src" ] && [ -d "$src" ] || continue
-        if inside "$(canon "$src")"; then hit=$(canon "$src"); break; fi
-      done
+    via=
+    if [ -n "$workdir" ] && [ -e "$workdir" ]; then
+      root=$(canon "$workdir")
+      if inside "$root"; then hit=$root via=compose; fi
     fi
-    [ -n "$hit" ] && printf 'container\t%s\t%s\t%s\t%s\t%s (%s)\n' "$engine" "$name" "${project:--}" "$hit" "$image" "$status"
+    if [ -z "$hit" ]; then
+      while IFS= read -r src; do
+        case $src in /*) ;; *) continue ;; esac
+        [ -e "$src" ] || continue
+        root=$(canon "$src")
+        if inside "$root"; then hit=$root via=mount; break; fi
+      done < <("$engine" inspect --format "$mounts_fmt" "$id" 2>/dev/null || true)
+    fi
+    if [ -n "$hit" ]; then
+      printf 'container\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$engine" "${id:0:12}" "$name" "${project:--}" "$via" "$hit" "$image" "$status"
+    fi
   done
 done

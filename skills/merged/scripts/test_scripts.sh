@@ -19,18 +19,39 @@ printf '#!/usr/bin/env bash\nexit 0\n' >"$bin/sleep"
 
 cat >"$bin/ss" <<'EOS'
 #!/usr/bin/env bash
-[ -n "${FR_PID:-}" ] && printf 'LISTEN 0 128 127.0.0.1:%s 0.0.0.0:* users:(("node",pid=%s,fd=21))\n' "${FR_PORT:-5173}" "$FR_PID"
+port=${FR_PORT:-5173}
+if [ -n "${FR_PID2:-}" ]; then
+  printf 'LISTEN 0 128 127.0.0.1:%s 0.0.0.0:* users:(("node",pid=%s,fd=21),("node",pid=%s,fd=21))\n' \
+    "$port" "$FR_PID" "$FR_PID2"
+elif [ -n "${FR_PID:-}" ]; then
+  printf 'LISTEN 0 128 127.0.0.1:%s 0.0.0.0:* users:(("node",pid=%s,fd=21))\n' "$port" "$FR_PID"
+fi
 exit 0
 EOS
 cat >"$bin/docker" <<'EOS'
 #!/usr/bin/env bash
 case $1 in
   ps) echo fr1 ;;
-  inspect) printf '/fr-app|nginx:alpine|running|%s,|%s|%s\n' "${FR_MOUNT:-}" "${FR_PROJECT:-}" "${FR_WORKDIR:-}" ;;
+  inspect)
+    case $3 in
+      *Mounts*) printf '%s\n' ${FR_MOUNT:-} ;;
+      *) printf '/fr-app|nginx:alpine|running|%s|%s\n' "${FR_PROJECT:-}" "${FR_WORKDIR:-}" ;;
+    esac ;;
   *) exit 1 ;;
 esac
 EOS
-printf '#!/usr/bin/env bash\nexit 1\n' >"$bin/podman"
+cat >"$bin/podman" <<'EOS'
+#!/usr/bin/env bash
+case $1 in
+  ps) echo pd1 ;;
+  inspect)
+    case $3 in
+      *Mounts*) printf '%s\n' ;;
+      *) printf '/pod-app|alpine|running|-|%s\n' "${FR_PODMAN_WORKDIR:-}" ;;
+    esac ;;
+  *) exit 1 ;;
+esac
+EOS
 
 cat >"$bin/gh" <<'EOS'
 #!/usr/bin/env bash
@@ -234,22 +255,41 @@ check "wait_merged: timeout" 4 "$rc" "$out" 'still open'
 check "wait_merged: no --repo uses the checkout" 0 0 "$(head -1 "$GH_LOG")" '^pr view 7 --json'
 
 # ---------- find_running.sh ----------
-fr=$work/fr; mkdir -p "$fr/wt" "$fr/other"
+fr=$work/fr; mkdir -p "$fr/wt" "$fr/other" "$fr/wtx"
 wt=$(cd "$fr/wt" && pwd -P)
+other=$(cd "$fr/other" && pwd -P)
+wtx=$(cd "$fr/wtx" && pwd -P)
 ( cd "$wt" && exec /bin/sleep 60 ) &
 srv=$!
+( cd "$wt" && exec /bin/sleep 60 ) &
+srv2=$!
 out=$(FR_PID=$srv FR_PORT=5173 FR_WORKDIR=$wt FR_PROJECT=frproj bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
 check "find_running: listening process in the checkout" 0 "$rc" "$out" \
   $'^process\t'"$srv"$'\t5173\t'"$wt"$'\t/bin/sleep 60$'
 check "find_running: container by compose working dir" 0 "$rc" "$out" \
-  $'^container\tdocker\tfr-app\tfrproj\t'"$wt"$'\tnginx:alpine \(running\)$'
-out=$(FR_PID=$srv bash "$here/find_running.sh" "$fr/other" 2>&1); rc=$?
+  $'^container\tdocker\tfr1\tfr-app\tfrproj\tcompose\t'"$wt"$'\tnginx:alpine\trunning$'
+out=$(FR_PID=$srv bash "$here/find_running.sh" "$other" 2>&1); rc=$?
+check "find_running: a scan with nothing in it still succeeds" 0 "$rc" "$out"
 refute "find_running: process outside the scan is no row" "$out" '^process'
-out=$(FR_WORKDIR=$fr/other bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+out=$(FR_WORKDIR=$other bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+check "find_running: an unmatched docker container still succeeds" 0 "$rc" "$out"
 refute "find_running: container outside the scan is no row" "$out" '^container'
+out=$(FR_WORKDIR=$wtx bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+refute "find_running: a sibling path sharing a prefix is no row" "$out" '^container'
 out=$(FR_MOUNT=$wt bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
-check "find_running: container by mount, no compose project" 0 "$rc" "$out" \
-  $'^container\tdocker\tfr-app\t-\t'"$wt"$'\tnginx:alpine \(running\)$'
+check "find_running: container by bind mount" 0 "$rc" "$out" \
+  $'^container\tdocker\tfr1\tfr-app\t-\tmount\t'"$wt"$'\tnginx:alpine\trunning$'
+out=$(FR_MOUNT=relative/vol bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+check "find_running: a relative mount source is no row" 0 "$rc" "$out"
+refute "find_running: no mount row for a relative source" "$out" '^container'
+out=$(FR_MOUNT=$other bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+refute "find_running: a mount outside the scan is no row" "$out" '^container'
+out=$(FR_PID=$srv FR_PID2=$srv2 bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+check "find_running: two pids on one socket both listed" 0 "$rc" "$out" \
+  $'^process\t'"$srv2"$'\t5173\t'"$wt"$'\t/bin/sleep 60$'
+out=$(FR_PODMAN_WORKDIR=$other bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
+check "find_running: an unmatched podman container still succeeds" 0 "$rc" "$out"
+refute "find_running: no podman row outside the scan" "$out" 'podman'
 out=$(bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
 check "find_running: an unlisted listener is no row" 0 "$rc" "$out"
 refute "find_running: nothing without a stub row" "$out" '^process'
@@ -258,6 +298,7 @@ check "find_running: --all lists the non-listening process" 0 "$rc" "$out" \
   $'^process\t'"$srv"$'\t-\t'"$wt"$'\t/bin/sleep 60$'
 out=$(bash "$here/find_running.sh" --nope 2>&1); rc=$?
 check "find_running: bad option" 1 "$rc" "$out" 'unknown option'
+kill "$srv" "$srv2" 2>/dev/null; wait 2>/dev/null
 kill "$srv" 2>/dev/null; wait "$srv" 2>/dev/null
 [ "$fail" = 0 ] && echo "all passed"
 exit "$fail"
