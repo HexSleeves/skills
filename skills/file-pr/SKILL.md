@@ -67,16 +67,21 @@ one.
   sketch of that shape when the point is what changed. One view is usually
   enough.
 - **Evidence:** a before and after you observed. Screenshots for visual
-  changes, otherwise the exact test or command output that failed and now
-  passes.
+  changes, otherwise the exact repro, scenario, or test output that failed and
+  now passes. A temporary test you deleted after the run counts. When no
+  permanent test cleared the repo's bar, write `Tests kept: none` and show
+  that proof.
 - **Merge Danger:** a two-way door is cheap to roll back; destructive or
   hard-to-reverse changes are one-way. Blast radius is who or what breaks if
   it is wrong: consumers, layout, mobile, data.
 
 End the body with the attribution lines the harness gives for pull requests.
-When it gives none, add `Created with <model> in <harness>.` using the model
-name the harness reports, including subagent models that wrote part of the
-change. If model identity is unavailable, name the harness without guessing.
+When it gives none, add `Created with <model> in <harness>.`, including
+subagent models that wrote part of the change. Use the human-readable model
+name the harness, runtime info, or model catalog reports, not a raw slug. Treat
+it as public even when it is newer than your training cutoff or unfamiliar.
+Name the harness alone only when it exposes no model, and never substitute
+another model's name.
 
 Before submission, check the title, body, quotes, and attachments for secrets
 and private details.

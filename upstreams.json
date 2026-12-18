@@ -7,7 +7,7 @@
   "council": {
     "repo": "t3dotgg/tstack",
     "path": "skills/council",
-    "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
+    "ref": "b4260d887cf22bd26617cdf86847138577d46414"
   },
   "diagnosing-bugs": {
     "repo": "mattpocock/skills",
@@ -17,12 +17,12 @@
   "file-pr": {
     "repo": "t3dotgg/tstack",
     "path": "skills/file-pr",
-    "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
+    "ref": "b4260d887cf22bd26617cdf86847138577d46414"
   },
   "full-stop": {
     "repo": "t3dotgg/tstack",
     "path": "skills/full-stop",
-    "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
+    "ref": "b4260d887cf22bd26617cdf86847138577d46414"
   },
   "grilling": {
     "repo": "mattpocock/skills",
@@ -37,12 +37,12 @@
   "leaving-pr-comments": {
     "repo": "t3dotgg/tstack",
     "path": "skills/leaving-pr-comments",
-    "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
+    "ref": "b4260d887cf22bd26617cdf86847138577d46414"
   },
   "modernize": {
     "repo": "t3dotgg/tstack",
     "path": "skills/modernize",
-    "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
+    "ref": "b4260d887cf22bd26617cdf86847138577d46414"
   },
   "no-ai-slop": {
     "repo": "petergyang/no-ai-slop",
@@ -62,7 +62,7 @@
   "sol-loop": {
     "repo": "t3dotgg/tstack",
     "path": "skills/sol-loop",
-    "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
+    "ref": "b4260d887cf22bd26617cdf86847138577d46414"
   },
   "takeover": {
     "repo": "t3dotgg/tstack",

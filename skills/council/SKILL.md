@@ -38,18 +38,29 @@ Give each delegate the request and relevant context. For review or feedback,
 keep their work read-only. Collect their responses and summarize the useful
 findings, disagreements, and recommended next steps.
 
-Do not wait idle. When a result arrives, check its findings against the code
-at once and decide what to fix while the other delegates run. Do not edit
-files while a delegate still reviews the same checkout. If the user's
-instructions mark a delegate as non-blocking, do not wait for it; treat a
-late result as feedback and do not record its score.
+For a code review or `council N`, ask each delegate for a score out of 10.
+Tell them to flag low-value or redundant tests, and not to deduct points for
+missing permanent tests on narrow fixes, UI polish, or rare edges when the
+author shows proof.
 
-For a code review, ask each delegate for a score out of 10.
-Count each full review pass as one round.
-A fresh review after fixes starts a new round.
+## Running rounds
 
-If the work ends in a pull request, put the results in the PR description.
-Put this section before the model and harness line at the end:
+- Check each delegate's findings against the code as results arrive, but do
+  not edit files until every delegate finishes the round. If the user's
+  instructions mark a delegate as non-blocking, do not wait for it; treat a
+  late result as feedback and do not record its score.
+- Count each full review pass as one round. Fix real bugs and run a fresh
+  round until every delegate reaches `N/10`, or is satisfied when no `N` was
+  given.
+- Fight scope creep. Never add tests or helpers just to clear nits or raise a
+  score. If review changes start to grow the PR meaningfully, stop and check
+  with the user.
+
+## Reporting
+
+Report all results in the thread. If a PR is open, edit its description
+rather than posting a comment, and put this section before the model and
+harness line at the end:
 
 ```markdown
 ## Council review
@@ -63,13 +74,4 @@ Rounds: 2
 | Gemini Pro | 7/10 | 9/10 |
 ```
 
-If a delegate gives no score, write `no score`. Do not invent one.
-If the PR is open, edit the description. Do not post a comment for this.
-If there is no PR, put the same results in the final reply only.
-
-If you agree with their recommendations, make the changes and request a fresh
-review after. Continue this process until all delegates are satisfied with the
-outcome.
-
-Do not let repeated reviews result in scope creep. It is your job to fight to
-keep scope limited.
+Write `no score` if a delegate omits one; never invent a score.
