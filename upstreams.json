@@ -29,6 +29,11 @@
     "path": "skills/productivity/grilling",
     "ref": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d"
   },
+  "implement": {
+    "repo": "mattpocock/skills",
+    "path": "skills/engineering/implement",
+    "ref": "6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+  },
   "implement-spec": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/implement-spec",
@@ -54,6 +59,16 @@
     "path": "pstack/skills/no-comments",
     "ref": "6ea74587e384e1a8035c09ae33a46fe3f881eb9b"
   },
+  "prove-it": {
+    "repo": "AlemTuzlak/skills",
+    "path": "skills/prove-it",
+    "ref": "9cd4e088a06ab05f872be520cc76afed9c4d505a"
+  },
+  "reuse-first": {
+    "repo": "AlemTuzlak/skills",
+    "path": "skills/reuse-first",
+    "ref": "9cd4e088a06ab05f872be520cc76afed9c4d505a"
+  },
   "software-factory": {
     "repo": "mattpocock/skills",
     "path": "skills/in-progress/software-factory",
@@ -68,5 +83,10 @@
     "repo": "t3dotgg/tstack",
     "path": "skills/takeover",
     "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
+  },
+  "test-hygiene": {
+    "repo": "AlemTuzlak/skills",
+    "path": "skills/test-hygiene",
+    "ref": "9cd4e088a06ab05f872be520cc76afed9c4d505a"
   }
 }

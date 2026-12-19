@@ -45,13 +45,17 @@ npx skills add HexSleeves/skills -g
 - **diagnosing-bugs**: Diagnosis loop for hard bugs and performance regressions, built on a tight red-capable feedback loop before any hypothesis. Fork of mattpocock/skills (MIT).
 - **file-pr**: Files a PR whose title follows the repo and whose body leads with the problem, then Summary, Evidence and Merge Danger. From t3dotgg/tstack (MIT), body template from mattpocock/skills `pr`.
 - **full-stop**: `full-send` that stops with the PR ready for the user to merge. From t3dotgg/tstack (MIT).
+- **implement**: Implements one spec or ticket set on the current branch, writes tests per `test-hygiene`, then runs `code-review` on the session's commits. Fork of mattpocock/skills (MIT).
 - **implement-spec**: Implements a `to-spec` spec and its `to-tickets` task graph on one integration branch with parallel implementer subagents, bounded by the host and checked against the repo's CI target. Fork of mattpocock/skills (MIT).
 - **leaving-pr-comments**: Opens every GitHub comment an agent posts on the user's behalf with a 🤖 attribution note, plus style and secret checks. From t3dotgg/tstack (MIT).
 - **merged**: After a PR merges (by hand or when its merge watcher exits), removes the branches and worktrees that are provably finished, stops the dev servers and containers still running out of them, pulls the default branch, and readies the repo for the next piece of work.
 - **modernize**: Rebases an aging PR and decides whether it should still exist (MODERNIZE, REWORK or CLOSE). From t3dotgg/tstack (MIT).
 - **no-comments**: Review scoped code comments, fix accepted findings, and offer enforceable encodings for claimed constraints.
+- **prove-it**: Proves a UI or API change the way a person uses it, in the browser or with a check the user picks; runs only when asked. From AlemTuzlak/skills.
+- **reuse-first**: Searches for an existing helper before writing one, then imports, extends or extracts it, and places a new one by domain or generic. From AlemTuzlak/skills.
 - **sol-loop**: Reviews a change with GPT Sol (T3 `delegate_task`, or the Codex CLI) in a loop until both agents agree. From t3dotgg/tstack (MIT).
 - **takeover**: Finishes someone else's PR, branch or agent thread and keeps their credit. From t3dotgg/tstack (MIT).
+- **test-hygiene**: Pins observable behavior with independent expected values; bans snapshots, tautologies, casts and mocks of your own code, and reports old violations in touched files instead of rewriting them. Fork of AlemTuzlak/skills.
 
 ### Writing
 
