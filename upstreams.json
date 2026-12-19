@@ -68,10 +68,5 @@
     "repo": "t3dotgg/tstack",
     "path": "skills/takeover",
     "ref": "11e37a74d0a6868c121cd0910ab2b3bd9873b92a"
-  },
-  "tdd": {
-    "repo": "mattpocock/skills",
-    "path": "skills/engineering/tdd",
-    "ref": "3f599139104dfceabc7754eeb91319802f85e042"
   }
 }

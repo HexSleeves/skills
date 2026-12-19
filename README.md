@@ -52,7 +52,6 @@ npx skills add HexSleeves/skills -g
 - **no-comments**: Review scoped code comments, fix accepted findings, and offer enforceable encodings for claimed constraints.
 - **sol-loop**: Reviews a change with GPT Sol (T3 `delegate_task`, or the Codex CLI) in a loop until both agents agree. From t3dotgg/tstack (MIT).
 - **takeover**: Finishes someone else's PR, branch or agent thread and keeps their credit. From t3dotgg/tstack (MIT).
-- **tdd**: Red-green loop at agreed seams, with red checked by test count, mutation for pinned behaviour, and no code without a runner. Fork of mattpocock/skills (MIT).
 
 ### Writing
 
