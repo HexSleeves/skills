@@ -98,6 +98,17 @@ Instructions for the agent to follow when this skill is activated.
 
 Forked skills are pinned to an upstream commit in `upstreams.json`. Every Monday a workflow updates one issue, "Upstream skill changes", with the upstream commits not merged yet. `scripts/upstream pull <skill>` 3-way merges them into the fork; see `AGENTS.md` for the commands.
 
+## Credits
+
+Many of these skills started as someone else's work. Thank you to:
+
+- **[Alem Tuzlak](https://github.com/AlemTuzlak/skills)**: `prove-it`, `reuse-first` and `test-hygiene`.
+- **[Matt Pocock](https://github.com/mattpocock/skills)**: `code-review`, `diagnosing-bugs`, `grilling`, `implement`, `implement-spec` and `software-factory`, plus the `pr` template behind `file-pr`.
+- **[Theo Browne (t3dotgg)](https://github.com/t3dotgg/tstack)**: `council`, `file-pr`, `full-stop`, `leaving-pr-comments`, `modernize`, `sol-loop` and `takeover`.
+- **[Cursor](https://github.com/cursor/plugins)**: `no-comments`.
+- **[Peter Yang](https://github.com/petergyang/no-ai-slop)**: `no-ai-slop`.
+- **[rebelytics](https://github.com/rebelytics/one-skill-to-rule-them-all)**: `task-observer`.
+
 ## License
 
-MIT, except forked skills, which keep their upstream license: see the LICENSE file in the skill directory, or the upstream repo named in the catalog.
+MIT, except forked skills, which keep their upstream license: see the LICENSE file in the skill directory, or the upstream repo named in the catalog. AlemTuzlak/skills publishes no license, so its three skills remain Alem Tuzlak's work, shared here with credit.
