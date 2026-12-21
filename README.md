@@ -41,7 +41,7 @@ npx skills add HexSleeves/skills -g
 ### Execution & review
 
 - **code-review**: Review a branch against the repo's standards and the originating spec, once per branch before the PR. Fork of mattpocock/skills (MIT).
-- **council**: Three delegates from three providers review the change, score it out of 10, and keep reviewing after fixes until all are satisfied; scores go in the PR description. Lists recommended models and efforts. From t3dotgg/tstack (MIT).
+- **council**: Three delegates from three providers review the change, score it out of 10, and keep reviewing after fixes until all are satisfied or three rounds have run; scores go in the PR description. Retries a seat on another harness when one runs out of quota. Lists recommended models and efforts. From t3dotgg/tstack (MIT).
 - **diagnosing-bugs**: Diagnosis loop for hard bugs and performance regressions, built on a tight red-capable feedback loop before any hypothesis. Fork of mattpocock/skills (MIT).
 - **file-pr**: Files a PR whose title follows the repo and whose body leads with the problem, then Summary, Evidence and Merge Danger. From t3dotgg/tstack (MIT), body template from mattpocock/skills `pr`.
 - **full-stop**: `full-send` that stops with the PR ready for the user to merge. From t3dotgg/tstack (MIT).

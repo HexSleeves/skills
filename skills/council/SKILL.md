@@ -30,9 +30,17 @@ effort. Opus and Fable are both Anthropic, so seat at most one of them.
 
 In T3 Code, use `orchestrator_capabilities` to resolve the models, then
 `delegate_task` to start one delegate per model in parallel. Elsewhere, use
-the harness's subagent tools. If you cannot reach three providers, or a named
-member is unavailable, report it instead of substituting, except for the GPT
-seat's Astra-to-Sol fallback.
+the harness's subagent tools.
+
+A seat's model can often be reached through more than one harness, such as
+Gemini 4 Neon through Antigravity or Cursor. When a delegate fails on quota,
+credits or a rate limit, start the same model at the same effort through
+another harness that `orchestrator_capabilities` lists, and name the harness
+each seat ran on in the report. Changing the harness is not substituting.
+
+If you cannot reach three providers, or a named member is unavailable on
+every harness, report it instead of substituting, except for the GPT seat's
+Astra-to-Sol fallback.
 
 Give each delegate the request and relevant context. For review or feedback,
 keep their work read-only. Collect their responses and summarize the useful
@@ -52,6 +60,10 @@ author shows proof.
 - Count each full review pass as one round. Fix real bugs and run a fresh
   round until every delegate reaches `N/10`, or is satisfied when no `N` was
   given.
+- Stop after three rounds, with or without `N`, unless the user named another
+  limit or said to keep going. At the limit, report each delegate's score and
+  the findings still open, and ask whether to run more. Stop earlier when a
+  round returns only nits.
 - Fight scope creep. Never add tests or helpers just to clear nits or raise a
   score. If review changes start to grow the PR meaningfully, stop and check
   with the user.
