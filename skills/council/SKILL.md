@@ -20,7 +20,7 @@ different provider, at the listed reasoning effort:
 
 | Model | Effort |
 | --- | --- |
-| Claude Opus 5.5 | high |
+| Claude Opus 5.6 | high |
 | Claude Fable 5.2 | medium |
 | GPT Astra 6.3 | high |
 | Gemini 4 Neon | xhigh |
