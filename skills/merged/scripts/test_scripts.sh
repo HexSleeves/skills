@@ -544,8 +544,22 @@ wtx=$(cd "$fr/wtx" && pwd -P)
 srv=$!
 ( cd "$wt" && exec /bin/sleep 60 ) &
 srv2=$!
+# find_running.sh places processes through /proc, so native Darwin gives it no
+# process evidence: it lists no process rows yet still exits 0. That output never
+# verifies a process is absent; the Darwin checks only record the unsupported case.
+# Selected by OS name so a Linux host with an unreadable /proc still fails.
+check_process() { # check_process <label> <exit> <output> <linux row regex>
+  if [ "$(uname -s)" = Darwin ]; then
+    kill -0 "$srv" "$srv2"
+    check "$1: Darwin fixtures are running" 0 $? ""
+    check "$1: Darwin scan exits 0" 0 "$2" "$3"
+    refute "$1: unsupported on Darwin, running process not listed" "$3" '^process'
+  else
+    check "$1" 0 "$2" "$3" "$4"
+  fi
+}
 out=$(FR_PID=$srv FR_PORT=5173 FR_WORKDIR=$wt FR_PROJECT=frproj bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
-check "find_running: listening process in the checkout" 0 "$rc" "$out" \
+check_process "find_running: listening process in the checkout" "$rc" "$out" \
   $'^process\t'"$srv"$'\t5173\t'"$wt"$'\t/bin/sleep 60$'
 check "find_running: container by compose working dir" 0 "$rc" "$out" \
   $'^container\tdocker\tfr1\tfr-app\tfrproj\tcompose\t'"$wt"$'\tnginx:alpine\trunning$'
@@ -566,7 +580,7 @@ refute "find_running: no mount row for a relative source" "$out" '^container'
 out=$(FR_MOUNT=$other bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
 refute "find_running: a mount outside the scan is no row" "$out" '^container'
 out=$(FR_PID=$srv FR_PID2=$srv2 bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
-check "find_running: two pids on one socket both listed" 0 "$rc" "$out" \
+check_process "find_running: two pids on one socket both listed" "$rc" "$out" \
   $'^process\t'"$srv2"$'\t5173\t'"$wt"$'\t/bin/sleep 60$'
 out=$(FR_PODMAN_WORKDIR=$other bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
 check "find_running: an unmatched podman container still succeeds" 0 "$rc" "$out"
@@ -575,7 +589,7 @@ out=$(bash "$here/find_running.sh" "$wt" 2>&1); rc=$?
 check "find_running: an unlisted listener is no row" 0 "$rc" "$out"
 refute "find_running: nothing without a stub row" "$out" '^process'
 out=$(bash "$here/find_running.sh" --all "$wt" 2>&1); rc=$?
-check "find_running: --all lists the non-listening process" 0 "$rc" "$out" \
+check_process "find_running: --all lists the non-listening process" "$rc" "$out" \
   $'^process\t'"$srv"$'\t-\t'"$wt"$'\t/bin/sleep 60$'
 out=$(bash "$here/find_running.sh" --nope 2>&1); rc=$?
 check "find_running: bad option" 1 "$rc" "$out" 'unknown option'
