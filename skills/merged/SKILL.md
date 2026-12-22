@@ -4,23 +4,29 @@ description: Use when a pull request has merged and the local repo should be cle
 argument-hint: "PR number or URL (optional; defaults to the current branch's PR)"
 ---
 
-The PR has merged. Leave the repo on an up-to-date default branch, with every finished branch and worktree gone and nothing that anyone still needs touched. This skill never merges anything: if the PR is still open, merging is the user's call, and this skill is not that call.
+The PR has merged. Leave the repo on an up-to-date default branch, with every finished worktree gone, every finished branch listed with the commit it was judged at, and nothing that anyone still needs touched. This skill never merges anything: if the PR is still open, merging is the user's call, and this skill is not that call.
 
 Other agents may share this repo, so "clean up everything" means everything that is provably finished. A branch or worktree that might still hold someone's work stays, and the report says why. A worktree a thread is bound to is still in use: removing it kills that thread.
 
-## Watching for the merge
+## Waiting for the merge
 
-After opening a PR, start the watcher with `run_in_background`, from the PR's checkout:
+Filing a PR starts no watcher. Wait only when the user asked you to monitor it, or work you were asked to do needs the merge. One owner does the waiting:
 
-```bash
-bash <this skill's dir>/scripts/wait_merged.sh <pr> --repo <owner/repo>
-```
+- **Delegated child** (a review or other subtask): return your result to the parent and leave the wait to it.
+- **A host with PR tools** (in T3, `watch_pull_request`): register once, end your turn, and let the host wake you. Run no polling loop, `gh --watch` or script beside it.
+- **No host watcher** (standalone fallback): run this with `run_in_background`, from the PR's checkout:
 
-It only reads. It polls once a minute and exits:
+  ```bash
+  bash <this skill's dir>/scripts/wait_merged.sh <pr> --repo <owner/repo>
+  ```
 
-- **0**, printing `MERGED #<pr> head=<branch> mergeCommit=<sha>`: run this skill from step 1 yourself, without asking. The user's merge is the go.
-- **3**: the PR closed unmerged. Report it and clean nothing.
-- **2** (GitHub unreachable 10 polls in a row) or **4** (still open after its timeout): start it again.
+  It only reads. It polls once a minute and exits:
+
+  - **0**, printing `MERGED #<pr> head=<branch> mergeCommit=<sha>`: continue at step 1.
+  - **3**: the PR closed unmerged. Report it and clean nothing.
+  - **2** (GitHub unreachable 10 polls in a row) or **4** (still open after its timeout): the wait is over. Report the reason, and start another only if the user asks.
+
+A wake-up or watcher result is a reason to check, so still confirm in step 1. Clean up only when cleanup is part of what you were asked to do.
 
 ## 1. Confirm the merge
 
@@ -30,7 +36,7 @@ Find the PR from the argument, the conversation, the watcher's output, or the cu
 gh pr view [<pr>] --json number,title,state,headRefName,baseRefName,mergedAt
 ```
 
-If `state` is not `MERGED`, stop and say so. If the repo has no GitHub remote (`gh` fails), take the user's word for it; the script below still demands proof of the merge before anything is removed.
+If `state` is not `MERGED`, stop and say so, even when a watcher or wake-up reported a merge. If the repo has no GitHub remote (`gh` fails), take the user's word for it; the script below still demands proof of the merge before anything is removed.
 
 ## 2. Classify, from where this session runs
 
@@ -40,13 +46,21 @@ In a T3 thread, call `t3_worktree_status` first and note this thread's `worktree
 bash <this skill's dir>/scripts/classify.sh [--keep-worktree <this thread's worktreePath>] <main checkout>
 ```
 
-Running it from the session's directory is what lets it keep the worktree this session runs in. It also keeps every worktree an unarchived T3 thread is bound to, read from T3's state; `--keep-worktree` adds bindings from any other harness. Its verdicts are trustworthy only when the `default` row shows `gh=1` on a GitHub repo.
+Running it from the session's directory is what lets it keep the worktree this session runs in. It also keeps every worktree an unarchived T3 thread is bound to, read from T3's state; `--keep-worktree` adds bindings from any other harness. `gh=1` on the `default` row means GitHub answered for the origin's repo and every page of its open PRs was read. Without that evidence a GitHub origin keeps every branch and checkout and says why. A local path or a known non-GitHub forge (GitLab, Bitbucket, Codeberg, SourceHut, Azure DevOps) is classified from Git alone and shows `gh=0`. Any other host might be GitHub Enterprise, so it needs the same evidence as GitHub.
 
-It fetches with `--prune` and prints one row per branch, worktree and relevant stash, each with a verdict and a reason. Read every row before acting on any of them.
+It fetches with `--prune` and prints one row per branch, worktree and relevant stash, each with a verdict and a reason. A branch row ends with the full OID that was judged. Read every row before acting on any of them.
 
-Use the script's verdicts as the whole delete list, and add nothing to it on judgment. Squash merges, which most of these repos use, leave branches that `git branch --merged` reports as unmerged, and a freshly cut branch looks merged to it. The script marks a branch `delete` only when GitHub merged that exact tip, when its tip is an ancestor of the default branch that the default has moved past, or when the branch's changes are already in the default branch and the merge left evidence (a merged PR, or an upstream the remote deleted). A branch at the default branch's exact tip stays, since it may be freshly cut for new work. A branch whose every commit only shares its subject with a commit on the default branch is marked `review`: it may have been squash- or rebase-merged under new hashes, but a matching subject is not proof, so it is never deleted. Report it under `Kept` and let the user decide. Two more cases count as finished. A sub-branch cherry-picked into a batch PR is absorbed when every one of its commits has the patch-id of a commit on a merged PR's head, and that PR's squash commit has the head's tree; one unmatched commit keeps it. A `worktree-agent-*` branch left by the Agent tool's worktree isolation is finished when it points at an ancestor of the default branch and no worktree uses it. Long-lived branches (`dev`, `develop`, `stage`, `staging`, `main`, `master`, `release/*`, and the base of any open PR) always stay. A worktree is marked `delete` only when it is clean, unlocked, and bound to no thread.
+Use the script's verdicts as the whole cleanup list, and add nothing to it on judgment. Squash merges, which most of these repos use, leave branches that `git branch --merged` reports as unmerged, and a freshly cut branch looks merged to it. The script marks a branch `delete` only when GitHub merged that exact tip, when its tip is an ancestor of the default branch that the default has moved past, or when the branch's changes are already in the default branch and the merge left evidence (a merged PR, or an upstream the remote deleted). A branch at the default branch's exact tip stays, since it may be freshly cut for new work. A branch whose every commit only shares its subject with a commit on the default branch is marked `review`: it may have been squash- or rebase-merged under new hashes, but a matching subject is not proof, so it is never deleted. Report it under `Kept` and let the user decide. Two more cases count as finished. A sub-branch cherry-picked into a batch PR is absorbed when every one of its commits has the patch-id of a commit on a merged PR's head, and that PR's squash commit has the head's tree; one unmatched commit keeps it. A `worktree-agent-*` branch left by the Agent tool's worktree isolation is finished when it points at an ancestor of the default branch and no worktree uses it. Long-lived branches (`dev`, `develop`, `stage`, `staging`, `main`, `master`, `release/*`, and the base of any open PR) always stay. A worktree is marked `delete` only when it is clean, unlocked, and bound to no thread.
 
 ## 3. Clean up from the main checkout, in this order
+
+The scan is a snapshot, and other sessions keep working. **Recheck immediately before every removal and switch, and before stopping anything in a worktree:** in T3 call `t3_worktree_status` again, then rerun `classify.sh` with the same arguments. Act only on a row from the first scan that still holds:
+
+- the worktree row is still `delete` with the same branch, and `git -C <path> status --porcelain` succeeds and prints nothing;
+- that branch's row has the same OID and worktree path;
+- for a switch, the row is still `switch` with the same OID, and the main checkout's status is readable and empty.
+
+The rerun reads thread bindings, locks and open PR bases afresh. A changed fact, or one that cannot be read, means keep it and say why.
 
 Run every command from here on in the main checkout. Any step that writes to whatever the main checkout has checked out (the pull, the install) first checks `git branch --show-current` against the branch it means to update. When they differ, the checkout holds a branch the script kept, so use a form that names the target instead (`git fetch . origin/<default>:<default>` fast-forwards the default without touching the checkout and refuses anything else), or skip the step, and say in the report which step changed and why.
 
@@ -65,14 +79,13 @@ Run every command from here on in the main checkout. Any step that writes to wha
    - In the main checkout, the same test applies to a server, database or stack this task started. One that was already up predates the work and stays.
 
    Everything else runs on and is reported: another agent's work, a daemon that merely has a checkout as its working directory, a service someone else owns. Stopping a shared service is the user's call, never a guess.
-2. **Worktrees marked `delete`:** run `git worktree remove <path>` without `--force`. If git refuses, something changed after the scan: keep that worktree and its branch, and report it. A row saying "directory is gone" needs `git worktree prune` once instead. Rows saying "bound to a thread" stay, including this session's own worktree.
+2. **Worktrees marked `delete`:** run `git worktree remove <path>` without `--force`. If git refuses, something changed after the scan: keep that worktree and report it. A worktree whose directory is gone stays in the report, because `git worktree prune` is repo-wide and would drop other records too. Rows saying "bound to a thread" stay, including this session's own worktree.
 3. **A branch marked `switch`:** in the main checkout, run `git switch <default>`. If no local default branch exists, this creates it from `origin`.
 4. **Pull:** in the main checkout, run `git pull --ff-only`, after noting the old tip with `git rev-parse <default>`. First check `git branch --show-current`: if the main checkout is on a branch other than `<default>` (a kept branch, with no `switch` row), a pull would merge into that branch. Run `git fetch . origin/<default>:<default>` instead; it moves only `<default>` and refuses anything but a fast-forward. If the fast-forward fails, or the script's `default` row says `local=` with commits ahead, the local default branch has commits of its own. Leave them where they are, skip the pull and section 4's dependency check (both need the new tip), and carry on with step 5. The report shows `git log --oneline origin/<default>..<default>` and asks whether to rebase those commits or move them to a branch; never reset or move the branch without that answer.
-5. **Branches marked `delete` or `switch`:** run `git branch -D <name>`, copying each name exactly as the script printed it. `-D` is needed because `-d` refuses squash-merged branches; the script has already proved them finished against `origin`, so a failed pull does not change that.
-6. **The merged PR's remote branch:** run `bash <this skill's dir>/scripts/delete_head.sh <pr> --repo <owner/repo>`. This skill running is the approval for this one deletion; leave every other remote branch alone. The script reads the PR's merged head and the branch's tip in one run and prints one row:
-   - `deleted`: done.
-   - `gone`: GitHub's auto-delete or someone else already removed it, which also counts as done. When the row carries a `restore:` command, the head was a long-lived branch (a release PR from `dev`, say) that a deploy may build from: report it and ask the user before running that command.
-   - `kept`: long-lived, or in a fork. Report it.
+5. **Finished branches stay.** `delete` or `switch` on a branch row means finished. Delete none of them: no Git command both requires the judged OID and refuses a branch that is checked out, so a late commit or checkout could be lost. Report each name with its OID and reason, and leave the choice to the user.
+6. **The merged PR's remote branch:** run `bash <this skill's dir>/scripts/delete_head.sh <pr> --repo <owner/repo>`. Despite its name it only reads, because GitHub's ref deletion cannot require an expected OID. It prints one row:
+   - `gone`: GitHub's auto-delete or someone else already removed it. When the row carries a `restore:` command, the head was a long-lived branch (a release PR from `dev`, say) that a deploy may build from: report it and ask the user before running that command.
+   - `kept`: long-lived, in a fork, or still at the merged head. Report it, with the OID when the row gives one. An open PR can start using a branch without moving it, so a matching OID does not show the branch is unused.
    - `ask`: the tip moved after the merge. Ask the user before touching it.
 
 Never drop a stash. The script lists stashes made on finished branches, and the report passes them on.
@@ -92,7 +105,8 @@ Never drop a stash. The script lists stashes made on finished branches, and the 
 
 ```
 Merged: #<n> <title>. <default> is at <short sha> (<k> new commits).
-Removed: <worktree paths>; <branch names>; remote <headRefName>
+Removed: <worktree paths>; or none
+Finished, left for you: <branch> @ <full oid> (<reason>); remote <headRefName>; or none
 Stopped: <pid> on :<port> in <path>; <container> (<project>) in <path>; or none
 Kept:
 - <name>: <reason from the script, or what git refused>

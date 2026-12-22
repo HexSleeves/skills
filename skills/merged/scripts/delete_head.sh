@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Deletes a merged PR's head branch on origin, when that is provably safe: the PR
-# is MERGED, the head is in this repo, it is not a long-lived branch, and its tip
-# is still the head GitHub merged. Never deletes anything else.
+# Reports what is left of a merged PR's head branch on origin. It changes
+# nothing: GitHub's ref deletion cannot require an expected OID, so a branch
+# that looks finished could gain a commit between the read and the delete.
 #
 # Usage: delete_head.sh <pr> [--repo OWNER/REPO]
 #
 # Prints one tab-separated row and exits 0:
-#   deleted  <branch>  <sha it pointed at>
 #   gone     <branch>  <reason>   already deleted; a long-lived one gets a restore command
-#   kept     <branch>  <reason>   long-lived, or in a fork
+#   kept     <branch>  <reason>   long-lived, in a fork, or at the merged head
+#                                 (the reason carries the full OID to review)
 #   ask      <branch>  <reason>   the tip moved after the merge; ask the user
 # Exit 3: the PR is not merged. Exit 2: GitHub could not be read. Exit 1: usage.
 set -euo pipefail
@@ -37,14 +37,16 @@ fi
 
 default=$(gh repo view "$repo" --json defaultBranchRef -q .defaultBranchRef.name) || fail "cannot read the default branch"
 open_on_head=$(gh pr list -R "$repo" --state open --base "$head" --json number -q 'length') || fail "cannot list open PRs"
+[[ $open_on_head =~ ^[0-9]+$ ]] || fail "cannot list open PRs: got '$open_on_head'"
 why=
 case $head in
   "$default") why="the repo's default branch" ;;
   dev | develop | development | stage | staging | main | master | release/*) why="long-lived branch name" ;;
-  *) if [ "${open_on_head:-0}" -gt 0 ]; then why="base of $open_on_head open PR(s)"; fi ;;
+  *) if [ "$open_on_head" -gt 0 ]; then why="base of $open_on_head open PR(s)"; fi ;;
 esac
 
-if tip=$(gh api "repos/$repo/git/ref/heads/$head" -q .object.sha 2>"$err"); then :
+if tip=$(gh api "repos/$repo/git/ref/heads/$head" -q .object.sha 2>"$err"); then
+  [[ $tip =~ ^[0-9a-f]+$ ]] || fail "cannot read refs/heads/$head: got '$tip'"
 elif grep -q 'HTTP 404\|Not Found' "$err"; then tip=
 else fail "cannot read refs/heads/$head: $(cat "$err")"
 fi
@@ -63,10 +65,4 @@ if [ "$tip" != "$oid" ]; then
   printf 'ask\t%s\ttip moved since the merge: origin %s, merged %s\n' "$head" "${tip:0:12}" "${oid:0:12}"; exit 0
 fi
 
-if gh api -X DELETE "repos/$repo/git/refs/heads/$head" >/dev/null 2>"$err"; then
-  printf 'deleted\t%s\t%s\n' "$head" "${oid:0:12}"
-elif grep -q 'HTTP 422\|Reference does not exist' "$err"; then
-  printf 'gone\t%s\talready deleted on origin\n' "$head"
-else
-  fail "delete refs/heads/$head failed: $(cat "$err")"
-fi
+printf 'kept\t%s\tstill at the merged head %s; left for review, since the delete cannot require that OID\n' "$head" "$oid"
