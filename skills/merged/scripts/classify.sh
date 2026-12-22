@@ -7,11 +7,12 @@
 #   --keep-worktree  a worktree a thread is bound to; it and its branch stay
 # A worktree bound to a thread always stays, with its branch: the one holding the
 # caller's working directory, and any that an unarchived T3 thread names as its
-# worktreePath in T3's state database. When that database cannot be read, every
+# worktreePath in T3's state database. When that database is there but cannot be
+# read or queried, every checkout stays, main included. With no database, every
 # worktree under ~/.t3/worktrees stays.
 #
 # Prints tab-separated rows:
-#   default   <branch>  <short sha of origin/branch>  gh=<0|1> local=<ahead N, behind M|missing>
+#   default   <branch>  <short sha of origin/branch>  gh=<0|1> local=<ahead N, behind M|missing> t3=<ok|absent|unreadable>
 #   worktree  <path>    delete|keep         <reason>  <branch or (detached)>
 #   branch    <name>    delete|switch|review|keep  <reason>  <worktree path or ->  <full inspected oid>
 #   stash     <ref>     keep                <reason>
@@ -136,8 +137,6 @@ if g rev-parse --verify --quiet "refs/heads/$def" >/dev/null; then
   read -r ahead behind < <(g rev-list --left-right --count "$def...$base")
   local_state="ahead $ahead, behind $behind"
 fi
-printf 'default\t%s\t%s\tgh=%s local=%s\n' "$def" "$(g rev-parse --short "$base")" "$gh_ok" "$local_state"
-
 : >"$tmp/merged_prs"
 if [ "$gh_ok" = 1 ]; then
   (cd "$dir" && gh pr list -R "$gh_repo" --state merged --limit 50 --json number,headRefOid,mergeCommit \
@@ -301,7 +300,7 @@ changes() { git -C "$1" status --porcelain --untracked-files=normal 2>/dev/null;
 verdict_of() { awk -F "$sep" -v b="$1" '$1 == b { print $3 }' "$tmp/branches"; }
 
 # A thread whose worktree is removed cannot run again, so bound ones stay.
-t3_ok=0
+t3_state=absent
 if [ -r "$t3_db" ] && command -v sqlite3 >/dev/null &&
    sqlite3 -cmd '.timeout 5000' -separator "$sep" "file:$t3_db?mode=ro" \
      "select json_extract(payload_json, '\$.worktreePath'),
@@ -310,13 +309,21 @@ if [ -r "$t3_db" ] && command -v sqlite3 >/dev/null &&
       from orchestration_v2_projection_threads
       where archived_at is null and deleted_at is null
         and json_extract(payload_json, '\$.worktreePath') is not null" >"$tmp/t3_bound" 2>/dev/null; then
-  t3_ok=1
+  t3_state=ok
   # T3 may store a symlinked path; Git reports the physical one. Keep the stored
   # form too, which is all a missing directory can match.
   while IFS=$sep read -r path title parent; do
     printf '%s\n' "$path$sep$title$sep$parent$sep$(canon "$path")"
   done <"$tmp/t3_bound" >"$tmp/t3_paths"
+elif [ -e "$t3_db" ] || [ -L "$t3_db" ]; then
+  t3_state=unreadable
+else
+  # An unsearchable parent hides the database, which is not the same as none.
+  for d in "$HOME/.t3" "$HOME/.t3/userdata"; do
+    if [ -d "$d" ] && [ ! -x "$d" ]; then t3_state=unreadable; fi
+  done
 fi
+printf 'default\t%s\t%s\tgh=%s local=%s t3=%s\n' "$def" "$(g rev-parse --short "$base")" "$gh_ok" "$local_state" "$t3_state"
 # Names every unarchived T3 thread bound to a worktree, since archiving a
 # parent thread leaves its subagent threads bound to the same worktree.
 t3_threads() {
@@ -339,7 +346,10 @@ bound_reason() {
   c=$(canon "$1")
   if [ "$c" = "$caller_wt" ]; then echo "bound to a thread: this session runs in it"; return; fi
   if grep -qxF -- "$c" <<<"$keep_wts"; then echo "bound to a thread: --keep-worktree"; return; fi
-  if [ "$t3_ok" = 1 ]; then
+  if [ "$t3_state" = unreadable ]; then
+    echo "possibly bound to a thread: T3's state is there but its bindings could not be read"; return
+  fi
+  if [ "$t3_state" = ok ]; then
     title=$(t3_threads "$c" "$1")
     if [ -n "$title" ]; then echo "bound to a thread: $title"; return; fi
   else

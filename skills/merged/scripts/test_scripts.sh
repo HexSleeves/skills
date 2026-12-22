@@ -430,6 +430,51 @@ unbind b3
 mc "$work"
 check "classify: main checkout switches again once unbound" 0 "$rc" "$out" $'^branch\twt-a\tswitch\t'
 
+# ---------- classify.sh: T3 state present but unreadable ----------
+# A linked checkout outside ~/.t3/worktrees, and a done branch in the main one.
+tf=$work/t3fail; clone "$tf"; github_origin "$tf"; q "$tf" switch anc
+th() { # th <name>: a disposable HOME holding its own T3 state directory
+  home=$work/t3home-$1; mkdir -p "$home/.t3/userdata"; db=$home/.t3/userdata/statev2.sqlite
+}
+table='create table orchestration_v2_projection_threads (thread_id text, title text, archived_at text, deleted_at text, payload_json text);'
+tc() { # tc [PATH]
+  out=$(cd "$work" && HOME=$home PATH=${1:-$PATH} GH_STUB=classify bash "$here/classify.sh" "$tf" 2>&1); rc=$?
+}
+removable() { # removable <label> <t3 state>
+  check "classify: $1 allows cleanup" 0 "$rc" "$out" "t3=$2\$" \
+    $'^worktree\t[^\t]*/t3fail-wt\tdelete\t' $'^branch\tanc\tswitch\t'
+}
+closed() { # closed <label>
+  check "classify: $1 keeps the linked checkout" 0 "$rc" "$out" 't3=unreadable$' \
+    $'^worktree\t[^\t]*/t3fail-wt\tkeep\t.*bindings could not be read'
+  check "classify: $1 keeps the main checkout" 0 "$rc" "$out" \
+    $'^branch\tanc\tkeep\t.*main checkout.*bindings could not be read'
+  refute "classify: $1 permits no removal or switch" "$out" $'^worktree\t[^\t]*\tdelete\t|\tswitch\t'
+}
+th healthy; sqlite3 "$db" "$table"; tc; removable "healthy unbound T3 state" ok
+mkdir -p "$work/busy"; printf '#!/usr/bin/env bash\necho "database is locked" >&2\nexit 5\n' >"$work/busy/sqlite3"
+chmod +x "$work/busy/sqlite3"
+tc "$work/busy:$PATH"; closed "a busy database"
+# A PATH with the tools classify.sh uses and no sqlite3.
+mkdir -p "$work/nosqlite"
+for t in bash env git jq awk sed grep sort cut head tail tr cat mktemp rm touch; do
+  ln -s "$(command -v "$t")" "$work/nosqlite/$t"
+done
+cp "$bin/gh" "$bin/ssh" "$work/nosqlite/"
+tc "$work/nosqlite"; closed "a missing sqlite3"
+th schema; sqlite3 "$db" 'create table renamed (id text);'; tc; closed "a changed schema"
+th garbage; echo 'not a database' >"$db"; tc; closed "an invalid database file"
+th empty; : >"$db"; tc; closed "an empty database file"
+th badjson; sqlite3 "$db" "$table insert into orchestration_v2_projection_threads values ('t', 'x', null, null, 'nope');"
+tc; closed "an invalid thread payload"
+th dangling; ln -s "$work/no-such-file" "$db"; tc; closed "a dangling database link"
+if [ "$(id -u)" != 0 ]; then
+  th mode; sqlite3 "$db" "$table"; chmod 000 "$db"; tc; closed "a database without read permission"
+  th dir; sqlite3 "$db" "$table"; chmod 000 "$home/.t3/userdata"; tc; closed "an unsearchable state directory"
+  chmod 700 "$home/.t3/userdata"
+fi
+home=$work/t3home-absent; mkdir -p "$home"; tc; removable "a standalone host with no database" absent
+
 # ---------- delete_head.sh ----------
 dh() { reset; out=$(GH_STUB=delete "$@" bash "$here/delete_head.sh" 7 --repo o/r 2>&1); rc=$?; }
 no_mutation() { # no_mutation <label>
