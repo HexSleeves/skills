@@ -544,13 +544,16 @@ wtx=$(cd "$fr/wtx" && pwd -P)
 srv=$!
 ( cd "$wt" && exec /bin/sleep 60 ) &
 srv2=$!
-# find_running.sh places processes through /proc, which Darwin lacks. There it
-# lists no process rows yet still exits 0, so an empty list proves nothing.
+# find_running.sh places processes through /proc, so native Darwin gives it no
+# process evidence: it lists no process rows yet still exits 0. That output never
+# verifies a process is absent; the Darwin checks only record the unsupported case.
 # Selected by OS name so a Linux host with an unreadable /proc still fails.
 check_process() { # check_process <label> <exit> <output> <linux row regex>
   if [ "$(uname -s)" = Darwin ]; then
-    check "$1: Darwin scan still succeeds" 0 "$2" "$3"
-    refute "$1: no process row on Darwin" "$3" '^process'
+    kill -0 "$srv" "$srv2"
+    check "$1: Darwin fixtures are running" 0 $? ""
+    check "$1: Darwin scan exits 0" 0 "$2" "$3"
+    refute "$1: unsupported on Darwin, running process not listed" "$3" '^process'
   else
     check "$1" 0 "$2" "$3" "$4"
   fi
