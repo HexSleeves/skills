@@ -17,9 +17,9 @@ PINS = ROOT / "upstreams.json"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "skills-upstream"
 
 
-def git(repo, *args, check=True, label=""):
+def git(repo, *args, label=""):
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
-    if check and r.returncode:
+    if r.returncode:
         sys.exit(f"{label}git {' '.join(args)} failed in {repo}: {r.stderr.decode().strip()}")
     return r
 
@@ -59,6 +59,21 @@ def files_at(path, rev, prefix, label):
 
 def blob(path, rev, prefix, name, label):
     return git(path, "show", f"{rev}:{prefix}/{name}", label=label).stdout
+
+
+def versions(path, old, new, prefix, label):
+    """(name, base, theirs) per file, with None where that tree does not list it."""
+    old_names = files_at(path, old, prefix, label)
+    new_names = files_at(path, new, prefix, label)
+    # Only the tree listing says a file is absent; a failed read must not look like a deletion.
+    return [
+        (
+            name,
+            blob(path, old, prefix, name, label) if name in old_names else None,
+            blob(path, new, prefix, name, label) if name in new_names else None,
+        )
+        for name in sorted(old_names | new_names)
+    ]
 
 
 def pending(skill, pin):
@@ -116,21 +131,9 @@ def pull(args):
             continue
         new = head(path)
         local = ROOT / "skills" / skill
-        label = f"{skill}: "
-        old_names = files_at(path, pin["ref"], pin["path"], label)
-        new_names = files_at(path, new, pin["path"], label)
-        # Read everything before the first write: the clone is blobless, so a read can fail.
-        # Only the tree listing says a file is absent; a failed read must not look like a deletion.
-        versions = [
-            (
-                name,
-                blob(path, pin["ref"], pin["path"], name, label) if name in old_names else None,
-                blob(path, new, pin["path"], name, label) if name in new_names else None,
-            )
-            for name in sorted(old_names | new_names)
-        ]
         conflicts, changes = [], []
-        for name, base, theirs in versions:
+        # Read everything before the first write: the clone is blobless, so a read can fail.
+        for name, base, theirs in versions(path, pin["ref"], new, pin["path"], f"{skill}: "):
             target = local / name
             ours = target.read_bytes() if target.exists() else None
             if theirs == base or ours == theirs:
