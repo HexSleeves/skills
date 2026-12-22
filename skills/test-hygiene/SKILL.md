@@ -5,7 +5,7 @@ description: Use when writing, modifying, or working near test code, when tests 
 
 # Test Hygiene
 
-This skill owns **what** a test pins and **how** the test file is written. It replaces any older `test-hygiene` copy.
+This skill owns **what** a test pins and **how** the test file is written.
 
 <HARD-GATE>
 Tautological tests considered harmful
@@ -151,47 +151,6 @@ If the code has no handling for a scenario that must fail in a controlled way, f
 ### Rule 5: Report existing violations, do not rewrite them
 
 Existing snapshot tests, casts and duplicated setup in a file you touch stay as they are. Rewriting them adds churn the reviewer did not ask for. Name them in one line in your report (file and count) so the user can schedule the cleanup. Rewrite them only when the user asks or the task is about those tests.
-
-## Decision Tree
-
-- About to write or change tests, or a `done when` check → Phase 1, then What to pin, then Phase 2.
-- If this test still passes after the production function is empty → tautological. Rewrite or delete.
-- Types already forbid the input → do not write that test.
-- A calls B, B already has tests → A pins A’s branches only.
-- A calls B, B has no tests → write B’s tests next to B first.
-- Need a stand-in for HTTP/DB/clock/files → mock that boundary. Do not mock our modules.
-- Snapshot looks convenient → ban. Use a literal.
-
-## Red Flags
-
-| Signal | What it means | Do instead |
-|---|---|---|
-| Test still green after deleting the function body | Tautological | Independent expected. Pin observable behavior. |
-| `toMatchSnapshot` / inline snapshot | Expected is whatever the code did | Literal or fixture. |
-| `expect(http.get).toHaveBeenCalledWith` as the only pin | Mock was the test | Assert the return or the real side effect. |
-| `as any` / `as unknown as X` | Types were abandoned | Typed factory. |
-| `await import` inside `it()` | Hidden load | Top-level import. |
-| Five `fetchOrder` tests that only vary `isOrderValid` cases | Same behavior in two homes | Tests live next to `isOrderValid`. |
-| Testing `fetchOrder("nope")` when the arg is `OrderId` | Types already forbid it | Skip. |
-| Twenty tests, one guard | Coverage theater | One test per distinct fail reason. |
-| Mocking `isOrderValid` from `fetchOrder` tests | Mocked our code | Use the real function. Cover `isOrderValid` in its file. |
-| "Tests first is required here" | Wrong skill | This skill does not force red-green. The pin must still be able to fail. |
-
-## Rationalization table
-
-| Excuse | Reality |
-|---|---|
-| "The snapshot is easier" | Snapshots are banned. Write a literal. |
-| "CalledWith proves it hit the API" | That stays green if `fetchOrder` does nothing else. Pin the result. |
-| "Expected is 2 + 3 so the mapping is clear" | That copies the formula. Put `5`. |
-| "The cast is just for tests" | Tests that lie about types hide bugs. Fix the mock. |
-| "It is faster to copy-paste" | Extract a helper. |
-| "The dynamic import is needed for mocking" | `vi.hoisted()` and top-level import. |
-| "I will rewrite the old snapshots while I am here" | Report them. Rewrite only when asked. |
-| "I will only test the happy path" | Add the runtime edges that can still happen. |
-| "Wrong string input should throw" | If the type is `OrderId`, that call does not compile. No test. |
-| "I will cover `isOrderValid` through `fetchOrder`" | One behavior, one home. |
-| "`Record<string, unknown>` is fine for test data" | Use the real type. |
 
 ## Error Handling
 

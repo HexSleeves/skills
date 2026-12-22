@@ -79,29 +79,6 @@ Skip if they did not ask. Skip types-only, comments, lockfile, docs with no beha
 
 After proof or skip, stop. Do not start unrelated work from this skill.
 
-## Decision Tree
-
-- User did not ask to prove → this skill does not apply.
-- UI → Procedure 2 → 4 → 5.
-- Server/API → Procedure 3 → 4 → 5 (skip ends at 3).
-- Both → 2 then 3, then 4 → 5.
-- No start command and app not running → say cannot prove UI. Skip or user starts it.
-- User says skip → not proved. No success claim.
-
-## Red Flags
-
-| Signal | What it means | Do instead |
-|---|---|---|
-| Saying done because tests passed | This skill was not asked, or proof was skipped | Only claim proved after Procedure 2 or 3. |
-| One screenshot, no clicks | Not a user path | Procedure 2 step 2. |
-| Building `examples/foo` before they pick | Unasked app | Procedure 3. Wait. |
-| Adding Playwright / a new server | New dependency | Existing start command only. |
-| Leaving `pnpm dev` running | Watcher left on | Hard gate 5. |
-| "Skip, but it works" | Skip turned into a claim | Say not proved. |
-| Report file in `docs/` | Product doc | `.agent/scratch/prove-it.md`. |
-| Opening the report when they said no | Unasked file | Procedure 4 default no. |
-| Proving only the page for a new public API | Server half skipped in silence | Procedure 3 for the API. |
-
 ## Error Handling
 
 - **No browser tools:** say UI cannot be proved here. Offer skip, or that they click while you wait on a URL. Do not fake a screenshot.

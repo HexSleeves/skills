@@ -12,11 +12,8 @@ Never merge it.
 
 Read the `full-send` skill and follow its workflow, proof rules,
 review, and babysitting steps. An explicit "full stop" request authorizes that
-work without a separate "full send" request. That includes full-send's
-testing permission. A "full stop" request is the permission for the test
-methods Proof needs, even when a project file says to ask first, for
-example before computer use. Use those methods directly. Its merge
-permission does not apply. The overrides below take precedence.
+work without a separate "full send" request. It grants no other exceptions: repo,
+testing and communication rules still apply. The overrides below take precedence.
 
 ## No merging
 
@@ -55,15 +52,15 @@ with an open question or unresolved pushback, leave the PR as a draft with the
 
 ## Stop at the gate
 
-Use full-send's merge gate as the readiness check. Replace its merge and
-final report steps with a handoff. Proof and review must cover the final diff;
+Use the "Merge or report" checks in `babysit` as the readiness gate. Replace
+full-send's report step with a handoff. Proof and review must cover the final diff;
 recheck behavior changes and meaningful conflict fixes before handoff.
 
 Fetch the target branch and check the live PR's head, base, checks, reviews,
 and mergeability. Confirm it is open and not set to merge without the user. If
 someone else merged it, report that instead.
 
-- **Ready to merge:** the merge gate passes, and the PR is not a draft or
+- **Ready to merge:** the readiness gate passes, and the PR is not a draft or
   marked `WIP:`. Leave the PR open and unmerged.
 - **Waiting for required approval:** only human approval remains, and the PR
   is not a draft or marked `WIP:`. Confirm that this is the actual blocker.

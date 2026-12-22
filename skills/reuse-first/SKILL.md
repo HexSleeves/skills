@@ -106,28 +106,6 @@ Write it. Place it with Procedure 4.
 
 After the import, extract, or write, stop. Do not implement the rest of the feature from this skill.
 
-## Decision Tree
-
-- About to add a helper / guard / mapper / generic util → Procedure 1 → 2 → 3 → 4 → 5.
-- Two copies of the same inline `if` / guard in opened files → Procedure 3 extract path.
-- UI copy, comments, one-off JSX → this skill does not apply.
-- Exact match vs close vs none → Procedure 3.
-- Domain vs generic → Domain vs generic section, then Procedure 4.
-
-## Red Flags
-
-| Signal | What it means | Do instead |
-|---|---|---|
-| Writing `isRecord` in `order.ts` | Generic parked in a domain file | Procedure 4 generic path. |
-| Putting `isCancelledOrder` in `utils.ts` | Domain helper in shared | Keep it next to `Order`. |
-| Copying an existing helper | Second `isRecord` | Import it. |
-| Wrapping an existing helper with a new name | Unasked abstraction | Call the original. |
-| "Might be reused later" into shared | Speculative extract | Domain stays local until two real copies. |
-| Adding `packages/shared` for one guard | New package nobody asked for | Ask, or use the existing utils home. |
-| Replacing similar `if`s repo-wide | Drive-by refactor | Only files this change already opened. |
-| No reuse line | Search was skipped | Procedure 3. Print the line first. |
-| Loading the next pipeline skill | Leaves compose at the workflow | Procedure 5. Stop. |
-
 ## Error Handling
 
 - **Search areas do not exist** (no neighbors, no shared): search the current package. Write the no-match line. Place with Procedure 4.
