@@ -86,6 +86,7 @@ classify)
       partial) page other; echo 'HTTP 502 on page 2' >&2; exit 1 ;;
       deep) page $others; page $others; page anc wt-a ;;
       nothing) : ;;
+      badref) page other; page other; printf '[{"base":{"ref":"%s"}}]\n' "$BAD_REF" ;;
       object) echo '{"message":"rate limited"}' ;;
       nullbase) echo '[{"base":null}]' ;;
       truncated) page other; printf '[{"base":' ;;
@@ -269,6 +270,18 @@ for mode in fail partial nothing object nullbase truncated; do
 done
 PAGES=deep cl
 kept_all "base on the third page"
+# BAD_REF is JSON string content. Git would accept none of these as a branch.
+for ref in ' ' 'feat old' 'feat\nold' 'trailing\n' 'feat\told' 'feat\u0000old' 'feat\u007fold' \
+  'feat..old' '.' '..' 'a/./b' 'a/../b' '.hidden' 'x.lock' 'x.' '/x' 'x/' 'a//b' 'a@{1' \
+  'a~1' 'a^' 'a:b' 'a?' 'a*' 'a[' 'a\\b'; do
+  PAGES=badref BAD_REF=$ref cl
+  kept_all "base ref '$ref' on a later page"
+  check "classify: base ref '$ref' reports gh=0" 0 "$rc" "$out" 'gh=0'
+done
+for ref in 'other' 'feature/caf\u00e9-@x' 'q\"uote'; do
+  PAGES=badref BAD_REF=$ref cl
+  check "classify: usable base ref '$ref' is accepted" 0 "$rc" "$out" 'gh=1' $'^branch\tanc\tdelete\t'
+done
 STUB=nogh cl
 kept_all "GitHub origin without gh"
 GH_REPO=someone/else cl
@@ -301,7 +314,7 @@ for b in wt-b wt-c wt-e wt-f wt-g; do
   q "$lr" branch "$b" "$(git -C "$work/main" rev-parse anc)"
   q "$lr" worktree add "$t3/late-$b" "$b"
 done
-lc() { out=$(cd "$lr" && GH_STUB=classify bash "$here/classify.sh" "$lr" 2>&1); rc=$?; }
+lc() { out=$(cd "${LC_CWD:-$lr}" && GH_STUB=classify bash "$here/classify.sh" "$lr" 2>&1); rc=$?; }
 lc
 oid=$(git -C "$lr" rev-parse anc)
 check "classify: branch row ends in the inspected OID after the five columns" 0 "$rc" "$out" \
@@ -335,7 +348,9 @@ check "classify: failed status read keeps the checkout" 0 "$rc" "$out" \
   $'^worktree\t[^\t]*/late-wt-e\tkeep\tcheckout status could not be read'
 check "classify: dirty checkout kept" 0 "$rc" "$out" $'^worktree\t[^\t]*/late-wt-f\tkeep\tuncommitted changes'
 
-# The main checkout: clean switches; dirty or unreadable keeps.
+# The main checkout, scanned from outside it: clean switches; dirty or
+# unreadable keeps.
+LC_CWD=$work
 q "$lr" worktree remove "$lr-wt"
 q "$lr" switch wt-a
 lc
@@ -357,6 +372,7 @@ PATH="$work/nostatus:$PATH" lc
 check "classify: unreadable main status keeps its branch" 0 "$rc" "$out" \
   $'^branch\twt-a\tkeep\tchecked out in the main checkout, whose status could not be read'
 
+LC_CWD=
 # Another session commits after the scan read A: cleanup of the checkout leaves
 # B on the branch, and the next scan reports B.
 q "$lr" switch main
@@ -370,6 +386,49 @@ check "classify: late commit keeps the branch at its new OID" 0 "$rc" "$out" \
   $'^branch\twt-a\tkeep\t[^\t]+\t[^\t]*/late-writer\t'"$late"'$'
 q "$lr" worktree remove "$work/late-writer"
 check "classify: the late commit survives checkout removal" 0 0 "$(git -C "$lr" rev-parse wt-a)" "^$late\$"
+
+# ---------- classify.sh: thread bindings ----------
+bd=$work/bound; clone "$bd"; github_origin "$bd"
+ln -s "$bd-wt" "$work/alias-wt"; ln -s "$bd" "$work/alias-main"
+bind() { # bind <thread> <title> <stored worktreePath> [parent]
+  sqlite3 "$work/home/.t3/userdata/statev2.sqlite" "insert into orchestration_v2_projection_threads values
+    ('$1', '$2', null, null, '{\"worktreePath\":\"$3\",\"lineage\":{\"parentThreadId\":\"${4:-}\"}}');"
+}
+unbind() { sqlite3 "$work/home/.t3/userdata/statev2.sqlite" "delete from orchestration_v2_projection_threads where thread_id = '$1';"; }
+mc() { # mc <cwd> [classify args]...
+  local cwd=$1; shift
+  out=$(cd "$cwd" && GH_STUB=classify bash "$here/classify.sh" "$@" "$bd" 2>&1); rc=$?
+}
+mc "$work"
+check "classify: linked checkout starts unbound" 0 "$rc" "$out" $'^worktree\t[^\t]*/bound-wt\tdelete\t'
+bind b1 'aliased child' "$work/alias-wt" p9
+mc "$work"
+check "classify: child bound through a symlink keeps the linked checkout" 0 "$rc" "$out" \
+  $'^worktree\t[^\t]*/bound-wt\tkeep\tbound to a thread: T3 "aliased child" \\(subagents of p9' $'^branch\twt-a\tkeep\t'
+unbind b1
+
+q "$bd" worktree remove "$bd-wt"
+q "$bd" switch wt-a
+mkdir "$bd/sub"
+mc "$work"
+check "classify: unbound main checkout switches when scanned from elsewhere" 0 "$rc" "$out" $'^branch\twt-a\tswitch\t'
+main_kept() { # main_kept <label> <binding pattern>
+  check "classify: $1 keeps the main checkout's branch" 0 "$rc" "$out" \
+    $'^branch\twt-a\tkeep\tdone, but the main checkout is bound to a thread: '"$2"
+  refute "classify: $1 issues no switch" "$out" $'\tswitch\t'
+}
+mc "$bd"; main_kept "a caller in the main checkout" 'this session'
+mc "$bd/sub"; main_kept "a caller in a subdirectory" 'this session'
+mc "$work" --keep-worktree "$bd"; main_kept "--keep-worktree" '--keep-worktree'
+mc "$work" --keep-worktree "$work/alias-main"; main_kept "--keep-worktree through a symlink" '--keep-worktree'
+bind b2 'main parent' "$bd"
+mc "$work"; main_kept "a parent thread on the main checkout" 'T3 "main parent"'
+unbind b2
+bind b3 'main child' "$work/alias-main" p9
+mc "$work"; main_kept "a child thread stored through a symlink" 'T3 "main child"'
+unbind b3
+mc "$work"
+check "classify: main checkout switches again once unbound" 0 "$rc" "$out" $'^branch\twt-a\tswitch\t'
 
 # ---------- delete_head.sh ----------
 dh() { reset; out=$(GH_STUB=delete "$@" bash "$here/delete_head.sh" 7 --repo o/r 2>&1); rc=$?; }

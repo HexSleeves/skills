@@ -28,6 +28,7 @@
 # gh=1 means the origin's GitHub repo answered and every page of its open PRs was
 # read. A local path or a known non-GitHub forge is classified from Git alone.
 # Any other origin without that evidence keeps every branch and checkout.
+# A main checkout that is bound to a thread gets no switch.
 set -euo pipefail
 
 canon() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s\n' "$1"; }
@@ -90,6 +91,19 @@ case $host in
   gitlab.com | bitbucket.org | codeberg.org | git.sr.ht | dev.azure.com | ssh.dev.azure.com | *.visualstudio.com) host='' ;;
 esac
 
+# Every PR's base must be a branch name Git accepts. Control characters are
+# refused first, since they would split or truncate a name once it is a line.
+# The rest is Git's own ref check, run once: aborting the transaction means no
+# ref is locked or written.
+read_open_bases() {
+  jq -es 'length > 0 and all(.[]; type == "array" and all(.[]; .base.ref |
+    type == "string" and length > 0 and all(explode[]; . > 32 and . != 127)))' \
+    "$tmp/open_pages" >/dev/null 2>&1 &&
+    jq -r '.[].base.ref' "$tmp/open_pages" | sort -u >"$tmp/open_bases" &&
+    { echo start; sed 's|^|verify refs/heads/|' "$tmp/open_bases"; echo abort; } |
+      g update-ref --stdin >/dev/null 2>&1
+}
+
 # Every gh call names the repo, so GH_REPO or a fork's default cannot redirect it.
 gh_ok=0 unknown=0
 : >"$tmp/open_bases"
@@ -99,11 +113,10 @@ if [ -n "$host" ]; then
      (cd "$dir" && gh repo view "$gh_repo" --json name >/dev/null 2>&1) &&
      (cd "$dir" && gh api --hostname "$host" --paginate "repos/$slug/pulls?state=open&per_page=100" \
         >"$tmp/open_pages" 2>/dev/null) &&
-     jq -es 'length > 0 and all(.[]; type == "array" and
-       all(.[]; .base.ref | type == "string" and length > 0))' "$tmp/open_pages" >/dev/null 2>&1; then
+     read_open_bases; then
     gh_ok=1
-    jq -r '.[].base.ref' "$tmp/open_pages" >"$tmp/open_bases"
   else
+    : >"$tmp/open_bases"
     unknown=1
   fi
 fi
@@ -291,18 +304,24 @@ verdict_of() { awk -F "$sep" -v b="$1" '$1 == b { print $3 }' "$tmp/branches"; }
 t3_ok=0
 if [ -r "$t3_db" ] && command -v sqlite3 >/dev/null &&
    sqlite3 -cmd '.timeout 5000' -separator "$sep" "file:$t3_db?mode=ro" \
-     "select json_extract(payload_json, '\$.worktreePath'), replace(title, char(9), ' '),
+     "select json_extract(payload_json, '\$.worktreePath'),
+             replace(replace(title, char(9), ' '), char(10), ' '),
              json_extract(payload_json, '\$.lineage.parentThreadId')
       from orchestration_v2_projection_threads
       where archived_at is null and deleted_at is null
         and json_extract(payload_json, '\$.worktreePath') is not null" >"$tmp/t3_bound" 2>/dev/null; then
   t3_ok=1
+  # T3 may store a symlinked path; Git reports the physical one. Keep the stored
+  # form too, which is all a missing directory can match.
+  while IFS=$sep read -r path title parent; do
+    printf '%s\n' "$path$sep$title$sep$parent$sep$(canon "$path")"
+  done <"$tmp/t3_bound" >"$tmp/t3_paths"
 fi
 # Names every unarchived T3 thread bound to a worktree, since archiving a
 # parent thread leaves its subagent threads bound to the same worktree.
 t3_threads() {
   awk -F "$sep" -v p="$1" -v q="$2" '
-    $1 == p || $1 == q {
+    $4 == p || $1 == q {
       n++; t = substr($2, 1, 40); if (t == "") t = "untitled"
       if (n <= 3) ts = ts (n > 1 ? ", " : "") "\"" t "\""
       if ($3 != "" && !seen[$3]++) ps = ps (ps == "" ? "" : ", ") $3
@@ -313,7 +332,7 @@ t3_threads() {
       if (n == 1) { print "T3 " ts " (" pre "archive it to free this worktree)"; exit }
       print "T3, " n " unarchived threads: " ts (n > 3 ? " (+" n - 3 " more)" : "") \
         "; " pre "archive all " n " to free this worktree"
-    }' "$tmp/t3_bound"
+    }' "$tmp/t3_paths"
 }
 bound_reason() {
   local c title
@@ -348,7 +367,9 @@ held() { grep -qxF -- "$1" "$tmp/held"; }
 while IFS=$sep read -r b tip v reason wt; do
   if [ "$v" = delete ]; then
     if [ "$b" = "$main_br" ]; then
-      if ! s=$(changes "$main_wt"); then
+      if r=$(bound_reason "$main_wt"); then
+        v=keep; reason="done, but the main checkout is $r"
+      elif ! s=$(changes "$main_wt"); then
         v=keep; reason="checked out in the main checkout, whose status could not be read"
       elif [ -n "$s" ]; then v=keep; reason="checked out in the main checkout, which has uncommitted changes"
       else v=switch
