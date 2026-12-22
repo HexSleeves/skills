@@ -17,10 +17,10 @@ PINS = ROOT / "upstreams.json"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "skills-upstream"
 
 
-def git(repo, *args, check=True):
+def git(repo, *args, check=True, label=""):
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True)
     if check and r.returncode:
-        sys.exit(f"git {' '.join(args)} failed in {repo}: {r.stderr.decode().strip()}")
+        sys.exit(f"{label}git {' '.join(args)} failed in {repo}: {r.stderr.decode().strip()}")
     return r
 
 
@@ -52,14 +52,13 @@ def head(path):
     return git(path, "rev-parse", "origin/HEAD").stdout.decode().strip()
 
 
-def files_at(path, rev, prefix):
-    out = git(path, "ls-tree", "-r", "--name-only", rev, "--", prefix).stdout.decode()
+def files_at(path, rev, prefix, label):
+    out = git(path, "ls-tree", "-r", "--name-only", rev, "--", prefix, label=label).stdout.decode()
     return {f[len(prefix) + 1:] for f in out.splitlines()}
 
 
-def blob(path, rev, prefix, name):
-    r = git(path, "show", f"{rev}:{prefix}/{name}", check=False)
-    return r.stdout if r.returncode == 0 else None
+def blob(path, rev, prefix, name, label):
+    return git(path, "show", f"{rev}:{prefix}/{name}", label=label).stdout
 
 
 def pending(skill, pin):
@@ -117,11 +116,21 @@ def pull(args):
             continue
         new = head(path)
         local = ROOT / "skills" / skill
-        names = files_at(path, pin["ref"], pin["path"]) | files_at(path, new, pin["path"])
+        label = f"{skill}: "
+        old_names = files_at(path, pin["ref"], pin["path"], label)
+        new_names = files_at(path, new, pin["path"], label)
+        # Read everything before the first write: the clone is blobless, so a read can fail.
+        # Only the tree listing says a file is absent; a failed read must not look like a deletion.
+        versions = [
+            (
+                name,
+                blob(path, pin["ref"], pin["path"], name, label) if name in old_names else None,
+                blob(path, new, pin["path"], name, label) if name in new_names else None,
+            )
+            for name in sorted(old_names | new_names)
+        ]
         conflicts, changes = [], []
-        for name in sorted(names):
-            base = blob(path, pin["ref"], pin["path"], name)
-            theirs = blob(path, new, pin["path"], name)
+        for name, base, theirs in versions:
             target = local / name
             ours = target.read_bytes() if target.exists() else None
             if theirs == base or ours == theirs:
