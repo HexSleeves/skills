@@ -119,7 +119,7 @@ Tool preference:
 
 **Tag every debug log** with a unique prefix, e.g. `[DEBUG-a4f2]`. Cleanup at the end becomes a single grep. Untagged logs survive; tagged logs die.
 
-**Throwaway harnesses that bind-mount host filesystems isolate propagation at setup.** After any `mount --rbind` of an API filesystem (`/dev`, `/sys`, `/run`) into a chroot or repair root, immediately run `mount --make-rprivate <target>` before use. A recursive bind copies shared propagation, so unmounting the copy can unmount the original.
+**Harnesses that `mount --rbind` a host filesystem:** read [bind-mounts.md](bind-mounts.md) before setup. Tearing one down wrongly can unmount the host's own `/dev` or `/sys`.
 
 **Perf branch.** For performance regressions, logs are usually wrong. Instead: establish a baseline measurement (timing harness, `performance.now()`, profiler, query plan), then bisect. Measure first, fix second.
 
@@ -147,5 +147,5 @@ Required before declaring done:
 - [ ] Regression test passes (or absence of seam is documented)
 - [ ] All `[DEBUG-...]` instrumentation removed (`grep` the prefix)
 - [ ] Throwaway prototypes deleted (or moved to a clearly-marked debug location)
-- [ ] For any `--rbind` harness, teardown first asserts `findmnt -o PROPAGATION <target>` reads `private` and refuses a recursive unmount otherwise, then confirms host sentinel mounts such as `/dev/pts` and `/sys/fs/cgroup` still exist after teardown
+- [ ] Any `--rbind` harness was torn down with the checks in [bind-mounts.md](bind-mounts.md)
 - [ ] The hypothesis that turned out correct is stated in the commit / PR message, so the next debugger learns

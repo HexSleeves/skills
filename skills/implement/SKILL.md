@@ -10,7 +10,7 @@ If the user passes a ticket reference, fetch it (and its spec, if any) from the 
 
 Write tests per the `test-hygiene` skill.
 
-Run typechecking regularly, single test files regularly, and the full test suite once at the end.
+Run typechecking and single test files regularly. At the end, run the tests for the packages you touched once. Leave broader suites to CI, unless the repo requires them locally or has no CI.
 
 Once done, commit your work to the current branch.
 
